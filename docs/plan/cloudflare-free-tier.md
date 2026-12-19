@@ -141,10 +141,19 @@ Acceptance:
 
 ## Workstream 5: Database decision
 
-1. Verify Neon Free serverless access from a Cloudflare Worker.
-2. Verify whether Prisma can use the selected Neon adapter cleanly.
-3. Compare with Cloudflare D1 if Neon integration is unreliable.
+1. Verify Cloudflare D1 free-tier access from a Cloudflare Worker.
+2. Apply the repository migrations to the remote database.
+3. Verify the live binding reads the migrated schema.
 4. Record the database decision in an ADR.
+
+Result on 2026-12-19:
+
+- Cloudflare D1 was selected.
+- A `haenko` database was created in EU jurisdiction without a payment method.
+- `0001_ai_usage_quota.sql` applied successfully.
+- A live `cf dev` Worker binding returned the `ai_neuron_quota` table.
+- Neon Free was not selected because D1 is already integrated with the
+  selected Worker platform.
 
 Acceptance:
 

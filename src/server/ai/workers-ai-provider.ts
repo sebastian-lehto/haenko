@@ -19,14 +19,33 @@ const requestSchema = z
   })
   .strict();
 
-const workersAiResponseSchema = z
-  .object({
-    response: z.union([
-      z.string().min(1),
-      z.record(z.string(), z.unknown()),
-    ]),
-  })
-  .strict();
+const workersAiResponseSchema = z.union([
+  z
+    .object({
+      response: z.union([
+        z.string().min(1),
+        z.record(z.string(), z.unknown()),
+      ]),
+    })
+    .strict(),
+  z
+    .object({
+      choices: z
+        .array(
+          z
+            .object({
+              message: z
+                .object({
+                  content: z.string().min(1),
+                })
+                .passthrough(),
+            })
+            .passthrough(),
+        )
+        .min(1),
+    })
+    .passthrough(),
+]);
 
 export interface WorkersAiBinding {
   run(
@@ -162,14 +181,24 @@ export function createWorkersAiProvider(
       }
 
       let json: unknown;
-      if (typeof parsedResponse.data.response === "string") {
+      if ("response" in parsedResponse.data) {
+        if (typeof parsedResponse.data.response === "string") {
+          try {
+            json = JSON.parse(parsedResponse.data.response);
+          } catch (cause) {
+            throw malformedOutput(cause);
+          }
+        } else {
+          json = parsedResponse.data.response;
+        }
+      } else {
         try {
-          json = JSON.parse(parsedResponse.data.response);
+          json = JSON.parse(
+            parsedResponse.data.choices[0].message.content,
+          );
         } catch (cause) {
           throw malformedOutput(cause);
         }
-      } else {
-        json = parsedResponse.data.response;
       }
 
       const parsedJson = schema.safeParse(json);

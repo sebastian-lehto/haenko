@@ -89,6 +89,26 @@ describe("Workers AI provider", () => {
     ).resolves.toEqual({ value: "ok" });
   });
 
+  it("accepts an OpenAI-compatible response envelope", async () => {
+    const ai = new FakeWorkersAiBinding(async () => ({
+      id: "chatcmpl-test",
+      object: "chat.completion",
+      choices: [
+        {
+          message: {
+            role: "assistant",
+            content: JSON.stringify({ value: "ok" }),
+          },
+        },
+      ],
+    }));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+
+    await expect(
+      provider.generateJson({ prompt: "test", schema: outputSchema }),
+    ).resolves.toEqual({ value: "ok" });
+  });
+
   it("returns a typed timeout failure", async () => {
     const ai = new FakeWorkersAiBinding(
       () => new Promise<unknown>(() => undefined),

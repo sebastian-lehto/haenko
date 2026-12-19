@@ -13,7 +13,11 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       AI: bindings.ai({ dev: { remote: true } }),
-      DB: bindings.d1({ name: "haenko" }),
+      DB: bindings.d1({
+        name: "haenko",
+        id: "2de72f09-e4ef-4c80-bd6d-110dcbff2dba",
+        dev: { remote: true },
+      }),
     },
   }),
 });

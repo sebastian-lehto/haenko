@@ -39,13 +39,14 @@ export function createAuth(env: AuthEnvironment) {
       additionalFields: {
         auth_subject: {
           type: "string",
-          required: true,
+          required: false,
+          defaultValue: "owner",
           input: false,
           returned: false,
         },
         status: {
           type: ["active", "disabled"],
-          required: true,
+          required: false,
           defaultValue: "active",
           input: false,
           returned: false,

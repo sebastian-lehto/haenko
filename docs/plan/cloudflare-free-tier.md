@@ -1,0 +1,127 @@
+# Cloudflare Free-Tier Implementation Plan
+
+- Status: PROPOSED
+- Date: 2026-12-19
+- Scope: Phase 0 feasibility proof, followed by a minimal local-only
+  foundation deployment
+
+## Objective
+
+Validate that the application can use Cloudflare Workers AI and Cloudflare
+Workers while remaining at €0, with no payment method and no paid model or
+plan.
+
+## Workstream 1: Free-plan and account verification
+
+1. Create or use a Cloudflare account.
+2. Confirm the account is on the Workers Free plan.
+3. Confirm no payment method is attached.
+4. Record account-plan and AI free-allocation evidence in an ADR.
+5. Stop if the account requires a card or if the free plan cannot be selected.
+
+Acceptance:
+
+- Free plan is active.
+- No payment method is present.
+- Workers AI free allocation is visible.
+- No paid service is enabled.
+
+## Workstream 2: Next.js compatibility proof
+
+1. On the current `main` branch, run `npx vinext check`.
+2. Review every blocking compatibility item.
+3. If compatible, add `vinext` through its CLI without deleting the existing
+   Next.js setup.
+4. Preserve `npm run dev`, `npm run build`, lint, typecheck, tests, and CI.
+5. Run a vinext production build.
+6. Deploy to a `*.workers.dev` test Worker only after the free-plan check.
+
+Cloudflare Pages is only the static-export path. Full-stack Next.js remains
+on Workers with `vinext`.
+
+Acceptance:
+
+- Existing Next.js behavior remains intact.
+- `npx vinext check` has no blocking result.
+- `npm run check` passes.
+- vinext production build passes.
+- Test deployment uses the Workers Free plan.
+
+## Workstream 3: Workers AI provider adapter
+
+1. Add a narrow server-only provider interface.
+2. Keep provider-specific code outside framework-independent domain logic.
+3. Permit only explicitly allowlisted free models.
+4. Reject any paid model or paid plan configuration.
+5. Add a server-side internal Neuron budget below 10,000/day.
+6. Add fail-visible quota and provider error behavior.
+7. Add fake-provider tests for deterministic automated tests.
+
+Acceptance:
+
+- No provider credentials are exposed to the browser.
+- Paid model IDs are rejected.
+- Fake provider tests cover success, malformed output, timeout, and quota
+  exhaustion.
+- Application-level budget cannot be bypassed by concurrent requests.
+
+## Workstream 4: Live smoke test and evaluation
+
+1. Run one live request with a free model and no paid plan.
+2. Verify the request is schema-valid and the provider response is bounded.
+3. Record free-allocation consumption.
+4. Run the initial 15 labelled Finnish/English advertisements.
+5. Measure extraction, evidence validity, verdict, and Finnish/English quality.
+6. Store no real personal profile, ad, prompt, or response.
+
+Acceptance:
+
+- Live smoke test uses only a free model.
+- 100% of extracted quotations and line references are valid.
+- No provider failure is converted into a verdict.
+- Model quality is reported with counts and sample size.
+- No personal data is sent to the provider.
+
+## Workstream 5: Database decision
+
+1. Verify Neon Free serverless access from a Cloudflare Worker.
+2. Verify whether Prisma can use the selected Neon adapter cleanly.
+3. Compare with Cloudflare D1 if Neon integration is unreliable.
+4. Record the database decision in an ADR.
+
+Acceptance:
+
+- Selected database remains free for expected usage.
+- No card is required.
+- Owner scoping and migrations are testable.
+- No raw ad or letter content is persisted.
+
+## Workstream 6: CI and deployment
+
+1. Add CI for npm install, lint, typecheck, tests, vinext build, and deploy
+   preview.
+2. Use short-lived Cloudflare credentials or API tokens in CI.
+3. Deploy only to a test Worker on the Free plan.
+4. Add rollback instructions and a kill switch.
+5. Add a health endpoint that exposes no secrets or personal content.
+
+Acceptance:
+
+- CI passes from a clean checkout.
+- No secrets are committed.
+- Free-plan status is visible in deployment documentation.
+- Rollback is documented and tested.
+
+## Exit criteria
+
+The Cloudflare free-tier path is accepted only when:
+
+- no payment method is required;
+- no paid plan or paid model is enabled;
+- vinext compatibility is proven;
+- the free model passes the initial quality/evidence evaluation;
+- database integration is selected and remains free;
+- CI and a test deployment pass.
+
+If any gate fails, stop and present alternatives. Do not silently enable
+paid billing or substitute another provider.

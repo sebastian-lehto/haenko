@@ -25,13 +25,16 @@ npm run check
 
 This runs lint, TypeScript checking, Vitest, and a production build.
 
-## Blockers
+## Current feasibility decision
 
-The following are intentionally unresolved and block live integration:
+The selected strict-zero candidate is Cloudflare Workers AI on the Workers
+Free plan, hosted on Cloudflare Workers with `vinext`.
 
-- Gemini Developer API Free Tier eligibility for the exact private, developer-only
-  EEA hosting scenario.
-- Hosting/database billing, card, and spend-risk approval.
+See:
 
-Do not enable live Gemini calls or paid services until those decisions are
-resolved and recorded in an ADR.
+- [Cloudflare free-tier feasibility report](docs/feasibility/cloudflare-free-tier.md)
+- [Cloudflare free-tier implementation plan](docs/plan/cloudflare-free-tier.md)
+
+No live provider or deployment integration is enabled. Account/no-card
+verification, `vinext` compatibility, model quality, and database integration
+remain required before live use.

@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import type { NeuronQuotaStore } from "../quota/d1-quota";
+import {
+  ProviderFailure,
+  WORKERS_AI_MODEL,
+} from "./provider";
+import {
+  createWorkersAiProvider,
+  type WorkersAiBinding,
+} from "./workers-ai-provider";
+
+const outputSchema = z.object({ value: z.string() }).strict();
+
+class FakeWorkersAiBinding implements WorkersAiBinding {
+  readonly calls: Array<{
+    model: string;
+    inputs: Record<string, unknown>;
+    options?: { signal?: AbortSignal };
+  }> = [];
+
+  constructor(
+    private readonly handler: (
+      model: string,
+      inputs: Record<string, unknown>,
+      options?: { signal?: AbortSignal },
+    ) => Promise<unknown>,
+  ) {}
+
+  run(
+    model: string,
+    inputs: Record<string, unknown>,
+    options?: { signal?: AbortSignal },
+  ): Promise<unknown> {
+    this.calls.push({ model, inputs, options });
+    return this.handler(model, inputs, options);
+  }
+}
+
+class FakeQuota implements NeuronQuotaStore {
+  constructor(private readonly reservation: number | null) {}
+
+  async reserveNeurons(): Promise<number | null> {
+    return this.reservation;
+  }
+
+  async getUsage(): Promise<number> {
+    return this.reservation ?? 0;
+  }
+}
+
+describe("Workers AI provider", () => {
+  it("returns schema-validated JSON through the allowlisted model", async () => {
+    const ai = new FakeWorkersAiBinding(async () => ({
+      response: JSON.stringify({ value: "ok" }),
+    }));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+
+    await expect(
+      provider.generateJson({ prompt: "test", schema: outputSchema }),
+    ).resolves.toEqual({ value: "ok" });
+
+    expect(ai.calls).toHaveLength(1);
+    expect(ai.calls[0]?.model).toBe(WORKERS_AI_MODEL);
+  });
+
+  it("rejects malformed or extra output fields", async () => {
+    const ai = new FakeWorkersAiBinding(async () => ({
+      response: JSON.stringify({ value: "ok", extra: true }),
+    }));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+
+    await expect(
+      provider.generateJson({ prompt: "test", schema: outputSchema }),
+    ).rejects.toMatchObject<Partial<ProviderFailure>>({
+      code: "MALFORMED_OUTPUT",
+    });
+  });
+
+  it("returns a typed timeout failure", async () => {
+    const ai = new FakeWorkersAiBinding(
+      () => new Promise<unknown>(() => undefined),
+    );
+    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+
+    await expect(
+      provider.generateJson({
+        prompt: "test",
+        schema: outputSchema,
+        timeoutMs: 5,
+      }),
+    ).rejects.toMatchObject<Partial<ProviderFailure>>({
+      code: "TIMEOUT",
+    });
+  });
+
+  it("fails visibly before calling the provider when quota is exhausted", async () => {
+    const ai = new FakeWorkersAiBinding(async () => ({
+      response: JSON.stringify({ value: "unused" }),
+    }));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(null));
+
+    await expect(
+      provider.generateJson({ prompt: "test", schema: outputSchema }),
+    ).rejects.toMatchObject<Partial<ProviderFailure>>({
+      code: "QUOTA_EXCEEDED",
+    });
+    expect(ai.calls).toHaveLength(0);
+  });
+});

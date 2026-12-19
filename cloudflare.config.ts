@@ -18,6 +18,13 @@ export default defineConfig({
         id: "2de72f09-e4ef-4c80-bd6d-110dcbff2dba",
         dev: { remote: true },
       }),
+      BETTER_AUTH_SECRET: bindings.secret(),
+      GOOGLE_CLIENT_ID: bindings.secret(),
+      GOOGLE_CLIENT_SECRET: bindings.secret(),
+      OWNER_EMAIL: bindings.text("sebastian.lehto@gmail.com"),
+      BETTER_AUTH_URL: bindings.text(
+        "https://haenko.sebastian-lehto.workers.dev",
+      ),
     },
   }),
 });

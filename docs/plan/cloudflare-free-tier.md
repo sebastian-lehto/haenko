@@ -111,6 +111,21 @@ The live binding through the vinext development server remains a separate
 verification item. The direct REST smoke test proves account/model availability
 and free-tier accounting, not the binding wiring.
 
+15-ad live evaluation result on 2026-12-19:
+
+- Sample size: 15 fictional Finnish/English advertisements.
+- Provider failures: 0.
+- Evidence validity: 94.4%.
+- Must-have F1: 92.7%.
+- Nice-to-have F1: 100%.
+- Gate outcome accuracy: 86.7%.
+- Total live usage: 867.6 Neurons.
+- No personal profile data or real advertisements were used.
+
+The evidence-validity target is 100%, so this run does not yet pass the Phase 0
+gate. The model also did not meet the explicit hard-reject gate target in this
+sample. Human Finnish/English naturalness review remains pending.
+
 Acceptance:
 
 - Live smoke test uses only a free model.

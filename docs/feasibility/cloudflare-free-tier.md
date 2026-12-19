@@ -159,6 +159,23 @@ This verifies live free-model availability and accounting. It does not yet
 verify a live binding through the vinext development server or the Finnish/
 English evaluation set.
 
+## 15-ad evaluation result
+
+The 15 fictional Finnish/English advertisements were run through the current
+free model with strict JSON schema enforcement and deterministic sampling.
+
+- Provider failures: 0
+- Evidence validity: 94.4%
+- Must-have F1: 92.7%
+- Nice-to-have F1: 100%
+- Gate outcome accuracy: 86.7%
+- Total usage: 867.6 Neurons
+
+The evidence-validity target is 100%, so the model quality gate is not yet
+passed. The gate outcome accuracy is diagnostic; code-owned gate behavior will
+be verified separately. Human Finnish/English naturalness review remains
+pending.
+
 ## Go/no-go conditions
 
 Proceed to live provider proof only when all of the following are true:

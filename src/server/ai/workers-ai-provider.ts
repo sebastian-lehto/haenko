@@ -21,7 +21,10 @@ const requestSchema = z
 
 const workersAiResponseSchema = z
   .object({
-    response: z.string().min(1),
+    response: z.union([
+      z.string().min(1),
+      z.record(z.string(), z.unknown()),
+    ]),
   })
   .strict();
 
@@ -159,10 +162,14 @@ export function createWorkersAiProvider(
       }
 
       let json: unknown;
-      try {
-        json = JSON.parse(parsedResponse.data.response);
-      } catch (cause) {
-        throw malformedOutput(cause);
+      if (typeof parsedResponse.data.response === "string") {
+        try {
+          json = JSON.parse(parsedResponse.data.response);
+        } catch (cause) {
+          throw malformedOutput(cause);
+        }
+      } else {
+        json = parsedResponse.data.response;
       }
 
       const parsedJson = schema.safeParse(json);

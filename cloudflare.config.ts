@@ -12,7 +12,7 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
-      AI: bindings.ai(),
+      AI: bindings.ai({ dev: { remote: true } }),
       DB: bindings.d1({ name: "haenko" }),
     },
   }),

@@ -57,12 +57,12 @@ selected; paid models and a Workers Paid plan are separate paths.
 
 Current free-model candidates in the official pricing table include:
 
-- `@cf/meta/llama-3.1-8b-instruct`
+- `@cf/meta/llama-3.3-70b-instruct-fp8-fast`
 - `@cf/google/gemma-3-12b-it`
 
-The table also lists model-specific Neuron rates. A conservative Llama 3.1
-8B estimate for one 30,000-character input and 1,500-token output is roughly
-305 Neurons. This is a sizing estimate, not a quality result.
+The adapter reserves 305 Neurons per call as a conservative upper bound.
+This is a quota-safety estimate, not the measured model usage. The live smoke
+request consumed 3.639 Neurons for 52 prompt tokens and 11 completion tokens.
 
 Sources:
 
@@ -141,6 +141,23 @@ estimate.
 | Free-tier quota stability | ASSUMED | Record current limits and re-check before deployment |
 | Database choice | NEEDS CLARIFICATION | Compare Neon Free serverless integration and D1 |
 | Authentication | NEEDS CLARIFICATION | Verify Better Auth compatibility with the selected Worker runtime |
+
+## Live smoke result
+
+On 2026-12-19, a one-request live smoke test used the current free-model
+candidate `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+
+- The request used a fictional JSON-only prompt and no personal data.
+- Cloudflare routed the request to the JSON variant
+  `@cf/meta/llama-3.3-70b-json`.
+- The response was schema-valid and bounded.
+- Usage was 52 prompt tokens, 11 completion tokens, and 3.639 Neurons.
+- The raw response returned a structured `response` object. The provider
+  adapter now accepts either a JSON string or a structured response object.
+
+This verifies live free-model availability and accounting. It does not yet
+verify a live binding through the vinext development server or the Finnish/
+English evaluation set.
 
 ## Go/no-go conditions
 

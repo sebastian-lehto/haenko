@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 export const WORKERS_AI_MODEL =
-  "@cf/meta/llama-3.1-8b-instruct" as const;
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast" as const;
 
 export const PROVIDER_FAILURE_CODES = [
   "INVALID_REQUEST",

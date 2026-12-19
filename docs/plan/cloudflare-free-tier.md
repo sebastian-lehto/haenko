@@ -94,6 +94,23 @@ Acceptance:
 5. Measure extraction, evidence validity, verdict, and Finnish/English quality.
 6. Store no real personal profile, ad, prompt, or response.
 
+Live smoke result on 2026-12-19:
+
+- The Cloudflare account was authenticated.
+- One request used
+  `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+- The request used a fictional JSON-only prompt and no personal data.
+- Cloudflare routed the request to
+  `@cf/meta/llama-3.3-70b-json`.
+- The response was schema-valid and bounded.
+- Usage was 52 prompt tokens, 11 completion tokens, and 3.639 Neurons.
+- The provider adapter now accepts either a JSON string or structured response
+  object.
+
+The live binding through the vinext development server remains a separate
+verification item. The direct REST smoke test proves account/model availability
+and free-tier accounting, not the binding wiring.
+
 Acceptance:
 
 - Live smoke test uses only a free model.

@@ -78,6 +78,17 @@ describe("Workers AI provider", () => {
     });
   });
 
+  it("accepts a structured response object", async () => {
+    const ai = new FakeWorkersAiBinding(async () => ({
+      response: { value: "ok" },
+    }));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+
+    await expect(
+      provider.generateJson({ prompt: "test", schema: outputSchema }),
+    ).resolves.toEqual({ value: "ok" });
+  });
+
   it("returns a typed timeout failure", async () => {
     const ai = new FakeWorkersAiBinding(
       () => new Promise<unknown>(() => undefined),

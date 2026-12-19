@@ -151,7 +151,10 @@ Result on 2026-12-19:
 - Cloudflare D1 was selected.
 - A `haenko` database was created in EU jurisdiction without a payment method.
 - `0001_ai_usage_quota.sql` applied successfully.
+- `0002_app_schema.sql` applied successfully.
 - A live `cf dev` Worker binding returned the `ai_neuron_quota` table.
+- A direct remote D1 query returned `users`, `profile_facts`, `preferences`,
+  `eligibility_gates`, and `usage_ledger`.
 - Neon Free was not selected because D1 is already integrated with the
   selected Worker platform.
 

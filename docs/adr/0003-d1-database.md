@@ -28,8 +28,12 @@ On 2026-12-19:
 - A `haenko` D1 database was created in the EU jurisdiction.
 - The account had no payment method attached.
 - `0001_ai_usage_quota.sql` applied successfully.
+- `0002_app_schema.sql` applied successfully.
 - A live `cf dev` Worker binding returned the `ai_neuron_quota` table from
   the remote D1 database.
+- A direct remote D1 query returned the application tables:
+  `users`, `profile_facts`, `preferences`, `eligibility_gates`, and
+  `usage_ledger`.
 
 The database remains within the D1 Free plan for the expected single-owner
 usage. Free-plan limits must be rechecked before deployment.

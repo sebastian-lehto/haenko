@@ -1,6 +1,6 @@
 # 0002: Cloudflare free-tier candidate
 
-- Status: PROPOSED
+- Status: ACCEPTED FOR PHASE 0
 - Date: 2026-12-19
 
 ## Context
@@ -36,5 +36,23 @@ credits, or another provider.
 - Model quality for Finnish and English is unproven.
 - Free-tier limits can change and must be rechecked.
 - The database choice remains open.
-- The no-card account setup must be verified before live use.
+- The no-card account setup is confirmed by the owner and should be rechecked
+  before deployment.
 - Paid Gemini and GCP hosting remain disabled.
+
+## Verification record
+
+On 2026-12-19, the owner confirmed:
+
+- the Cloudflare account is on Workers Free;
+- no payment method is attached.
+
+Repository verification:
+
+- `npx vinext check` reported 93% compatible with no blocking issues;
+- `npm run check` passed;
+- `npm run build:vinext` passed;
+- `npm audit --omit=dev` reported zero vulnerabilities.
+
+This verification authorizes the Phase 0 proof only. It does not authorize
+live provider calls or deployment.

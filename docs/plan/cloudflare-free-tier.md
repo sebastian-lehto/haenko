@@ -1,6 +1,6 @@
 # Cloudflare Free-Tier Implementation Plan
 
-- Status: PROPOSED
+- Status: IN PROGRESS
 - Date: 2026-12-19
 - Scope: Phase 0 feasibility proof, followed by a minimal local-only
   foundation deployment
@@ -18,6 +18,12 @@ plan.
 3. Confirm no payment method is attached.
 4. Record account-plan and AI free-allocation evidence in an ADR.
 5. Stop if the account requires a card or if the free plan cannot be selected.
+
+Result on 2026-12-19:
+
+- Owner confirmed the account is on Workers Free.
+- Owner confirmed no payment method is attached.
+- No live service was changed.
 
 Acceptance:
 
@@ -38,6 +44,20 @@ Acceptance:
 
 Cloudflare Pages is only the static-export path. Full-stack Next.js remains
 on Workers with `vinext`.
+
+Result on 2026-12-19:
+
+- `npx vinext check` reported 93% compatible with no blocking issues.
+- `cacheComponents` was the only partial item because its vinext support is
+  experimental.
+- `vinext init --platform=cloudflare` added the Worker configuration.
+- The initializer's CSS Modules patch failed with `extractICSS is not a
+  function`; the patch was removed because native Vite CSS Modules support
+  handled the current app.
+- `npm run check` and `npm run build:vinext` pass from a clean generated-state
+  checkout.
+- `npm audit --omit=dev` reports zero vulnerabilities after a scoped
+  `fflate` override.
 
 Acceptance:
 
@@ -111,6 +131,15 @@ Acceptance:
 - No secrets are committed.
 - Free-plan status is visible in deployment documentation.
 - Rollback is documented and tested.
+
+Current CI implementation:
+
+- `npm ci`
+- `npm run lint`
+- `npm run typecheck`
+- `npm test`
+- `npm run build`
+- `npm run build:vinext`
 
 ## Exit criteria
 

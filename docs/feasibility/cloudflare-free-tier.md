@@ -1,6 +1,6 @@
 # Cloudflare Free-Tier Feasibility Report
 
-- Status: PROVISIONAL
+- Status: PHASE 0 IN PROGRESS
 - Date: 2026-12-19
 - Decision requested: adopt Cloudflare Workers AI and Cloudflare Workers
   hosting for a strict €0 target
@@ -15,14 +15,15 @@ This is the strongest current candidate for the owner's strict €0 target:
 - Workers AI provides 10,000 Neurons per day at no charge.
 - Once the free daily allowance is exhausted, further operations fail rather
   than automatically switching to paid usage.
-- The application can stay on the free plan without adding a payment method,
-  subject to account-setup verification.
+- The owner has confirmed that the account stays on the free plan without a
+  payment method.
 - The current Next.js app can be deployed on Cloudflare Workers through
   `vinext`, which Cloudflare currently recommends for full-stack Next.js.
 
 This remains a feasibility decision, not a live-service authorization.
-Account creation, no-card setup, `vinext` compatibility, model quality, and
-database integration still require verification.
+The owner has confirmed the account is on Workers Free with no payment
+method. `vinext` compatibility and both production builds are now verified.
+Model quality and database integration still require verification.
 
 ## Current official evidence
 
@@ -132,9 +133,9 @@ estimate.
 
 | Item | Status | Required verification |
 |---|---|---|
-| No-card Cloudflare account setup | NEEDS VERIFICATION | Create account, confirm Free plan, and verify no payment method is required |
-| `vinext` compatibility | NEEDS VERIFICATION | Run `npx vinext check` against the current Next.js app |
-| Next.js 16 behavior | NEEDS VERIFICATION | Run the existing Next.js build and a vinext production build |
+| No-card Cloudflare account setup | CONFIRMED BY OWNER | Workers Free active; no payment method attached |
+| `vinext` compatibility | CONFIRMED NO BLOCKING ISSUES | `npx vinext check` reported 93% compatible and no blocking issue |
+| Next.js 16 behavior | CONFIRMED | Existing `npm run check` and `npm run build:vinext` pass |
 | Finnish/English model quality | NEEDS VERIFICATION | Run the labelled 15-ad Phase 0 set |
 | Structured-output reliability | NEEDS VERIFICATION | Contract tests for valid, malformed, and blocked responses |
 | Free-tier quota stability | ASSUMED | Record current limits and re-check before deployment |
@@ -146,7 +147,8 @@ estimate.
 Proceed to live provider proof only when all of the following are true:
 
 - Cloudflare account remains on the Free plan with no payment method.
-- `vinext check` reports no blocking incompatibility.
+- `vinext` check reports no blocking incompatibility.
+- `vinext` production build passes.
 - Existing lint, typecheck, tests, and Next.js build remain green.
 - A free Workers AI model returns schema-valid output in a local contract test.
 - The live smoke test uses only a free model and remains within the internal
@@ -161,6 +163,6 @@ paid Workers plan, paid model, Gemini paid tier, or another provider.
 Proceed with a Phase 0 feasibility proof on Cloudflare Workers.
 Do not modify live services yet.
 
-The first proof should validate the no-card free plan and `vinext`
-compatibility before any provider integration is added. If either fails,
-return to the owner with alternatives rather than enabling billing.
+The no-card free plan and `vinext` compatibility are verified. The next proof
+is a local Workers AI contract test and the labelled Finnish/English
+evaluation set before any live provider integration.

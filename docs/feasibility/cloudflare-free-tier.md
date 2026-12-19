@@ -139,7 +139,7 @@ estimate.
 | Finnish/English model quality | NEEDS VERIFICATION | Run the labelled 15-ad Phase 0 set |
 | Structured-output reliability | NEEDS VERIFICATION | Contract tests for valid, malformed, and blocked responses |
 | Free-tier quota stability | ASSUMED | Record current limits and re-check before deployment |
-| Database choice | NEEDS CLARIFICATION | Compare Neon Free serverless integration and D1 |
+| Database choice | CONFIRMED D1 | EU database created, migration applied, live binding verified |
 | Authentication | NEEDS CLARIFICATION | Verify Better Auth compatibility with the selected Worker runtime |
 
 ## Live smoke result

@@ -17,6 +17,12 @@ npm run dev
 Open `http://localhost:3000`. `GET /api/health` returns a content-free status
 response.
 
+To run the Cloudflare-compatible vinext development server:
+
+```bash
+npm run dev:vinext
+```
+
 ## Verification
 
 ```bash
@@ -24,6 +30,12 @@ npm run check
 ```
 
 This runs lint, TypeScript checking, Vitest, and a production build.
+
+For the Workers production build:
+
+```bash
+npm run build:vinext
+```
 
 ## Current feasibility decision
 
@@ -35,6 +47,5 @@ See:
 - [Cloudflare free-tier feasibility report](docs/feasibility/cloudflare-free-tier.md)
 - [Cloudflare free-tier implementation plan](docs/plan/cloudflare-free-tier.md)
 
-No live provider or deployment integration is enabled. Account/no-card
-verification, `vinext` compatibility, model quality, and database integration
-remain required before live use.
+No live provider or deployment integration is enabled. Model quality and
+database integration remain required before live use.

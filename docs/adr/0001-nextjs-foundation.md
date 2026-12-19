@@ -21,6 +21,8 @@ typecheck, tests, and a production build from a clean checkout.
 
 - The foundation has no live provider, authentication, database, or deployment
   integration.
-- Gemini eligibility and hosting/billing risk remain explicit blockers.
+- Paid Gemini and GCP hosting remain disabled.
+- Cloudflare Workers AI and Workers are proposed as a strict-zero
+  feasibility path in ADR 0002.
 - Future provider and persistence integrations must stay disabled until their
   corresponding owner decisions are resolved.

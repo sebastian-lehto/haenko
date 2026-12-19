@@ -1,0 +1,166 @@
+# Cloudflare Free-Tier Feasibility Report
+
+- Status: PROVISIONAL
+- Date: 2026-12-19
+- Decision requested: adopt Cloudflare Workers AI and Cloudflare Workers
+  hosting for a strict €0 target
+
+## Executive decision
+
+Pursue the Cloudflare Workers Free plan with Workers AI free models.
+
+This is the strongest current candidate for the owner's strict €0 target:
+
+- Workers Free is the default plan and has no paid subscription.
+- Workers AI provides 10,000 Neurons per day at no charge.
+- Once the free daily allowance is exhausted, further operations fail rather
+  than automatically switching to paid usage.
+- The application can stay on the free plan without adding a payment method,
+  subject to account-setup verification.
+- The current Next.js app can be deployed on Cloudflare Workers through
+  `vinext`, which Cloudflare currently recommends for full-stack Next.js.
+
+This remains a feasibility decision, not a live-service authorization.
+Account creation, no-card setup, `vinext` compatibility, model quality, and
+database integration still require verification.
+
+## Current official evidence
+
+### Hosting
+
+Cloudflare's Workers Free plan includes:
+
+- 100,000 requests per day
+- 10 milliseconds of CPU time per invocation
+- No charge for the free plan
+
+Cloudflare's Next.js guide recommends `vinext` on Workers for full-stack
+applications, including App Router, route handlers, server components,
+server actions, and middleware. `vinext` is in beta and requires a
+compatibility check before adoption.
+
+Cloudflare Pages supports static Next.js exports. The full-stack Next.js
+application in this repository should use Workers with `vinext`, not a static
+Pages export.
+
+Sources:
+
+- https://developers.cloudflare.com/workers/platform/pricing/
+- https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/
+
+### AI provider
+
+Workers AI documents a free daily allocation of 10,000 Neurons. Further
+operations fail when the allowance is exhausted. The free plan must remain
+selected; paid models and a Workers Paid plan are separate paths.
+
+Current free-model candidates in the official pricing table include:
+
+- `@cf/meta/llama-3.1-8b-instruct`
+- `@cf/google/gemma-3-12b-it`
+
+The table also lists model-specific Neuron rates. A conservative Llama 3.1
+8B estimate for one 30,000-character input and 1,500-token output is roughly
+305 Neurons. This is a sizing estimate, not a quality result.
+
+Sources:
+
+- https://developers.cloudflare.com/workers-ai/platform/pricing/
+- https://developers.cloudflare.com/workers-ai/platform/limits/
+
+### Database
+
+The current application has no database integration. The database decision
+must preserve the strict €0 target.
+
+Two candidates remain:
+
+1. **Neon Free**: permanent free plan, no credit card required, PostgreSQL,
+   scale-to-zero, 100 CU-hours per project, 1 GB storage, and 5 GB public
+   egress per project.
+2. **Cloudflare D1**: free SQLite storage and operations on the Workers
+   account, but it would diverge from the specification's PostgreSQL
+   assumption and require a new persistence design.
+
+Neon is the preferred compatibility candidate because it preserves
+PostgreSQL. D1 is the preferred strict-zero candidate if no-card Neon
+integration cannot be made reliable.
+
+Source:
+
+- https://neon.com/pricing
+
+## Cost and control assessment
+
+### Strict €0 control
+
+The strict-zero architecture is:
+
+1. Stay on the Workers Free plan.
+2. Use only Workers AI models that are available without the Workers Paid
+   plan.
+3. Do not add a payment method to the Cloudflare account.
+4. Enforce an application-level daily Neuron budget below the 10,000-Neuron
+   free allocation.
+5. Disable provider calls visibly when the application budget is exhausted.
+6. Never use paid models, paid AI Gateway credits, or a paid Workers plan.
+
+The 10,000-Neuron daily limit is an automatic hard limit for the free
+allocation. The application should still keep a lower internal budget because
+the exact model usage is not known until a live contract test.
+
+### Expected usage
+
+The owner's current expectation is no more than 50 listings per month and up
+to 25 cover letters per month.
+
+At the rough Llama 3.1 8B sizing above:
+
+- 50 listings with 3 model calls each would use about 45,750 Neurons.
+- 25 letters with 2 model calls each would use about 15,250 Neurons.
+- Total: about 61,000 Neurons per month, or about 2,033 Neurons per day.
+
+This is a sizing estimate. It assumes 30,000 characters of input and
+1,500 output tokens per call. It does not prove model quality or exact
+provider accounting.
+
+The estimate is comfortably below 10,000 Neurons/day, but the application
+must enforce a lower limit and fail visibly rather than relying on this
+estimate.
+
+## Risks and unresolved items
+
+| Item | Status | Required verification |
+|---|---|---|
+| No-card Cloudflare account setup | NEEDS VERIFICATION | Create account, confirm Free plan, and verify no payment method is required |
+| `vinext` compatibility | NEEDS VERIFICATION | Run `npx vinext check` against the current Next.js app |
+| Next.js 16 behavior | NEEDS VERIFICATION | Run the existing Next.js build and a vinext production build |
+| Finnish/English model quality | NEEDS VERIFICATION | Run the labelled 15-ad Phase 0 set |
+| Structured-output reliability | NEEDS VERIFICATION | Contract tests for valid, malformed, and blocked responses |
+| Free-tier quota stability | ASSUMED | Record current limits and re-check before deployment |
+| Database choice | NEEDS CLARIFICATION | Compare Neon Free serverless integration and D1 |
+| Authentication | NEEDS CLARIFICATION | Verify Better Auth compatibility with the selected Worker runtime |
+
+## Go/no-go conditions
+
+Proceed to live provider proof only when all of the following are true:
+
+- Cloudflare account remains on the Free plan with no payment method.
+- `vinext check` reports no blocking incompatibility.
+- Existing lint, typecheck, tests, and Next.js build remain green.
+- A free Workers AI model returns schema-valid output in a local contract test.
+- The live smoke test uses only a free model and remains within the internal
+  budget.
+- The model passes the initial Finnish/English labelled evaluation set.
+
+Stop and report options if any condition fails. Do not silently switch to a
+paid Workers plan, paid model, Gemini paid tier, or another provider.
+
+## Recommendation
+
+Proceed with a Phase 0 feasibility proof on Cloudflare Workers.
+Do not modify live services yet.
+
+The first proof should validate the no-card free plan and `vinext`
+compatibility before any provider integration is added. If either fails,
+return to the owner with alternatives rather than enabling billing.

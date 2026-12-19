@@ -124,8 +124,12 @@ and free-tier accounting, not the binding wiring.
 - No personal profile data or real advertisements were used.
 
 The evidence-validity target is now met. The model also did not meet the
-explicit hard-reject gate target in this sample. Human Finnish/English
-naturalness review remains pending.
+explicit hard-reject gate target in this sample.
+
+Human naturalness review:
+
+- Finnish: 5/5
+- English: 5/5
 
 Acceptance:
 

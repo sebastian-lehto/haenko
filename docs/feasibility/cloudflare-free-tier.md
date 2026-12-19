@@ -173,8 +173,15 @@ free model with strict JSON schema enforcement and deterministic sampling.
 - Total usage: 867.6 Neurons
 
 The evidence-validity target is now met. The gate outcome accuracy is
-diagnostic; code-owned gate behavior will be verified separately. Human
-Finnish/English naturalness review remains pending.
+diagnostic; code-owned gate behavior will be verified separately.
+
+Human naturalness review:
+
+- Finnish: 5/5
+- English: 5/5
+
+The review covered the model-produced title, location, requirement, and
+nice-to-have fields in the 15 fictional fixtures.
 
 ## Go/no-go conditions
 

@@ -1,8 +1,8 @@
 # Haenko
 
-Private, single-owner job-ad evaluation assistant. This repository starts with
-a local-only Next.js foundation and deliberately does not enable live provider,
-authentication, database, or deployment services.
+Private, single-owner job-ad evaluation assistant. The application now has a
+live test deployment, owner-only Google sign-in, D1 persistence, and an
+editable profile editor.
 
 ## Development
 
@@ -38,9 +38,9 @@ For the Workers production build:
 npm run build:vinext
 ```
 
-The server-only Workers AI adapter is not exposed through a route or UI.
-The D1 quota migration is in `migrations/0001_ai_usage_quota.sql`; its
-concurrency test runs with the local Vitest suite.
+The server-only Workers AI adapter is available for the Phase 0 evaluation
+runner. D1 migrations are in `migrations/`; the quota concurrency and profile
+schema tests run with the local Vitest suite.
 
 ## Current feasibility decision
 
@@ -52,5 +52,7 @@ See:
 - [Cloudflare free-tier feasibility report](docs/feasibility/cloudflare-free-tier.md)
 - [Cloudflare free-tier implementation plan](docs/plan/cloudflare-free-tier.md)
 
-No live provider or deployment integration is enabled. Model quality and
-database integration remain required before live use.
+The test Worker is deployed at
+`https://haenko.sebastian-lehto.workers.dev`. Live Google sign-in and profile
+editor behavior have been manually verified. A final application phase remains
+for the analysis pipeline, culture/gates, ATS, and letter generation.

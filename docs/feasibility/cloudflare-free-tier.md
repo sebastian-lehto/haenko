@@ -201,9 +201,17 @@ paid Workers plan, paid model, Gemini paid tier, or another provider.
 
 ## Recommendation
 
-Proceed with a Phase 0 feasibility proof on Cloudflare Workers.
-Do not modify live services yet.
+Phase 0 feasibility is complete on Cloudflare Workers.
 
-The no-card free plan and `vinext` compatibility are verified. The next proof
-is a local Workers AI contract test and the labelled Finnish/English
-evaluation set before any live provider integration.
+The no-card free plan, `vinext` compatibility, live AI binding, D1 database,
+owner authentication, profile editor, and 15-ad model-quality evaluation are
+verified. Proceed to the Phase 1 analysis pipeline.
+
+## Current implementation status
+
+- Workers AI live binding verified.
+- D1 selected and remote schema verified.
+- Google sign-in deployed and manually verified.
+- Owner-scoped profile editor deployed and manually verified.
+- Test Worker:
+  `https://haenko.sebastian-lehto.workers.dev`

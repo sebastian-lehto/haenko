@@ -190,6 +190,27 @@ Current CI implementation:
 - `npm run build`
 - `npm run build:vinext`
 
+## Current progress
+
+Completed on 2026-12-19:
+
+- Live `vinext` AI binding verified.
+- Cloudflare D1 selected and created in EU jurisdiction.
+- D1 migrations `0001` through `0003` applied.
+- Owner-only Google sign-in deployed and manually verified.
+- Owner-scoped profile facts, seed data, create/edit/delete API, and profile UI
+  deployed and manually verified.
+- Test Worker deployed at
+  `https://haenko.sebastian-lehto.workers.dev`.
+
+Remaining work:
+
+- Add the job-ad intake, extraction, gate, matching, scoring, ATS, and
+  cover-letter pipeline.
+- Complete the culture/preferences UI and configuration versioning.
+- Add protected-route tests and final security/privacy review.
+- Add rollback and kill-switch documentation.
+
 ## Exit criteria
 
 The Cloudflare free-tier path is accepted only when:

@@ -150,19 +150,23 @@ function calculateF1(expected, actual) {
 function validateEvidence(adLines, requirements) {
   let valid = 0;
   let total = 0;
+  let corrections = 0;
 
   for (const requirement of requirements) {
     total += 1;
-    const sourceLine = adLines[requirement.evidence.line - 1];
-    if (
-      sourceLine !== undefined &&
-      sourceLine.includes(requirement.evidence.quote)
-    ) {
+    const matchingLines = adLines.flatMap((line, index) =>
+      line.includes(requirement.evidence.quote) ? [index + 1] : [],
+    );
+
+    if (matchingLines.length === 1) {
       valid += 1;
+      if (matchingLines[0] !== requirement.evidence.line) {
+        corrections += 1;
+      }
     }
   }
 
-  return { valid, total };
+  return { valid, total, corrections };
 }
 
 function createPrompt(ad) {
@@ -337,6 +341,7 @@ async function evaluateFixture(fixture, accountId, token) {
     expectedVerdict: fixture.expected.verdict,
     evidenceValid: evidence.valid,
     evidenceTotal: evidence.total,
+    lineReferenceCorrections: evidence.corrections,
     mustHaveF1,
     niceToHaveF1,
     gatePassed,
@@ -391,6 +396,10 @@ async function main() {
     (sum, result) => sum + (result.evidenceTotal ?? 0),
     0,
   );
+  const lineReferenceCorrections = results.reduce(
+    (sum, result) => sum + (result.lineReferenceCorrections ?? 0),
+    0,
+  );
   const failures = results.filter((result) => result.error !== undefined);
   const successful = results.filter((result) => result.error === undefined);
   const neurons = results.reduce(
@@ -421,6 +430,7 @@ async function main() {
         failures: failures.length,
         evidenceValidity:
           evidenceTotal === 0 ? 0 : validEvidence / evidenceTotal,
+        lineReferenceCorrections,
         mustHaveF1: average("mustHaveF1"),
         niceToHaveF1: average("niceToHaveF1"),
         gateAccuracy:

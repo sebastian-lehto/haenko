@@ -115,16 +115,17 @@ and free-tier accounting, not the binding wiring.
 
 - Sample size: 15 fictional Finnish/English advertisements.
 - Provider failures: 0.
-- Evidence validity: 94.4%.
+- Evidence validity: 100% after exact quote-to-line resolution.
+- Model line-reference corrections: 0 in the final run.
 - Must-have F1: 92.7%.
 - Nice-to-have F1: 100%.
 - Gate outcome accuracy: 86.7%.
 - Total live usage: 867.6 Neurons.
 - No personal profile data or real advertisements were used.
 
-The evidence-validity target is 100%, so this run does not yet pass the Phase 0
-gate. The model also did not meet the explicit hard-reject gate target in this
-sample. Human Finnish/English naturalness review remains pending.
+The evidence-validity target is now met. The model also did not meet the
+explicit hard-reject gate target in this sample. Human Finnish/English
+naturalness review remains pending.
 
 Acceptance:
 

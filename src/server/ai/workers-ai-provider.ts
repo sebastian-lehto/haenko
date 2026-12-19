@@ -1,0 +1,176 @@
+import "server-only";
+
+import { z } from "zod";
+
+import type { NeuronQuotaStore } from "../quota/d1-quota";
+import {
+  type AiProvider,
+  type AiProviderRequest,
+  ProviderFailure,
+  WORKERS_AI_MODEL,
+} from "./provider";
+
+export const REQUEST_NEURON_RESERVATION = 305;
+
+const requestSchema = z
+  .object({
+    prompt: z.string().min(1).max(30_000),
+    timeoutMs: z.number().int().positive().max(30_000).optional(),
+  })
+  .strict();
+
+const workersAiResponseSchema = z
+  .object({
+    response: z.string().min(1),
+  })
+  .strict();
+
+export interface WorkersAiBinding {
+  run(
+    model: string,
+    inputs: Record<string, unknown>,
+    options?: { signal?: AbortSignal },
+  ): Promise<unknown>;
+}
+
+export interface WorkersAiProviderOptions {
+  timeoutMs?: number;
+  clock?: () => Date;
+}
+
+function utcDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function malformedOutput(cause?: unknown): ProviderFailure {
+  return new ProviderFailure(
+    "MALFORMED_OUTPUT",
+    "Workers AI returned output that did not match the required schema.",
+    cause === undefined ? undefined : { cause },
+  );
+}
+
+export function createWorkersAiProvider(
+  ai: WorkersAiBinding,
+  quota: NeuronQuotaStore,
+  options: WorkersAiProviderOptions = {},
+): AiProvider {
+  const timeoutMs = options.timeoutMs ?? 10_000;
+  const clock = options.clock ?? (() => new Date());
+
+  return {
+    async generateJson<T>({
+      prompt,
+      schema,
+      timeoutMs: requestTimeoutMs,
+    }: AiProviderRequest<T>): Promise<T> {
+      const request = requestSchema.safeParse({
+        prompt,
+        timeoutMs: requestTimeoutMs,
+      });
+
+      if (!request.success) {
+        throw new ProviderFailure(
+          "INVALID_REQUEST",
+          "The AI provider request was invalid.",
+          { cause: request.error },
+        );
+      }
+
+      let reserved: number | null;
+      try {
+        reserved = await quota.reserveNeurons(
+          utcDay(clock()),
+          REQUEST_NEURON_RESERVATION,
+        );
+      } catch (cause) {
+        throw new ProviderFailure(
+          "QUOTA_UNAVAILABLE",
+          "The application Neuron quota is unavailable.",
+          { cause },
+        );
+      }
+
+      if (reserved === null) {
+        throw new ProviderFailure(
+          "QUOTA_EXCEEDED",
+          "The application daily Neuron quota is exhausted.",
+        );
+      }
+
+      const effectiveTimeoutMs = request.data.timeoutMs ?? timeoutMs;
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(
+            new ProviderFailure(
+              "TIMEOUT",
+              "Workers AI did not respond before the timeout.",
+            ),
+          );
+        }, effectiveTimeoutMs);
+      });
+
+      let rawResponse: unknown;
+      try {
+        rawResponse = await Promise.race([
+          ai.run(
+            WORKERS_AI_MODEL,
+            {
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "Return only a JSON object that conforms to the requested schema.",
+                },
+                {
+                  role: "user",
+                  content: prompt,
+                },
+              ],
+              response_format: { type: "json_object" },
+            },
+            { signal: controller.signal },
+          ),
+          timeout,
+        ]);
+      } catch (cause) {
+        if (cause instanceof ProviderFailure) {
+          throw cause;
+        }
+
+        throw new ProviderFailure(
+          "PROVIDER_ERROR",
+          "Workers AI failed to return a response.",
+          { cause },
+        );
+      } finally {
+        if (timer !== undefined) {
+          clearTimeout(timer);
+        }
+      }
+
+      const parsedResponse = workersAiResponseSchema.safeParse(rawResponse);
+      if (!parsedResponse.success) {
+        throw malformedOutput(parsedResponse.error);
+      }
+
+      let json: unknown;
+      try {
+        json = JSON.parse(parsedResponse.data.response);
+      } catch (cause) {
+        throw malformedOutput(cause);
+      }
+
+      const parsedJson = schema.safeParse(json);
+      if (!parsedJson.success) {
+        throw malformedOutput(parsedJson.error);
+      }
+
+      return parsedJson.data;
+    },
+  };
+}

@@ -12,6 +12,8 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      AI: bindings.ai(),
+      DB: bindings.d1({ name: "haenko" }),
     },
   }),
 });

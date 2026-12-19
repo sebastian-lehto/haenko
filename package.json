@@ -9,7 +9,9 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "types:cloudflare": "cf build",
+    "audit": "npm audit --omit=dev",
+    "check": "npm run types:cloudflare && npm run lint && npm run build && npm run typecheck && npm test && npm run build:vinext && npm run audit",
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build",
     "start:vinext": "vite preview",
@@ -21,7 +23,9 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-server-dom-webpack": "^19.3.1",
-    "vinext": "^1.4.9"
+    "server-only": "^0.0.1",
+    "vinext": "^1.4.9",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.0",
@@ -33,6 +37,7 @@
     "cf": "^1.2.0",
     "eslint": "^10.17.0",
     "eslint-config-next": "16.5.3",
+    "miniflare": "^5.20261216.0",
     "typescript": "^5",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"

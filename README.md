@@ -29,13 +29,18 @@ npm run dev:vinext
 npm run check
 ```
 
-This runs lint, TypeScript checking, Vitest, and a production build.
+This generates Cloudflare binding types, runs lint, TypeScript checking,
+Vitest, both production builds, and the production-dependency audit.
 
 For the Workers production build:
 
 ```bash
 npm run build:vinext
 ```
+
+The server-only Workers AI adapter is not exposed through a route or UI.
+The D1 quota migration is in `migrations/0001_ai_usage_quota.sql`; its
+concurrency test runs with the local Vitest suite.
 
 ## Current feasibility decision
 

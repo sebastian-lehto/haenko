@@ -64,6 +64,20 @@ function utcDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+function stripMarkdownFences(text: string): string {
+  return text.replace(/^```(?:json)?\s*/, "").replace(/```\s*$/, "").trim();
+}
+
+function parseJson(text: string, causeLabel: string): unknown {
+  try {
+    return JSON.parse(stripMarkdownFences(text));
+  } catch (cause) {
+    throw malformedOutput(
+      new Error(`${causeLabel}: ${cause instanceof Error ? cause.message : String(cause)}`),
+    );
+  }
+}
+
 function malformedOutput(cause?: unknown): ProviderFailure {
   return new ProviderFailure(
     "MALFORMED_OUTPUT",
@@ -183,22 +197,18 @@ export function createWorkersAiProvider(
       let json: unknown;
       if ("response" in parsedResponse.data) {
         if (typeof parsedResponse.data.response === "string") {
-          try {
-            json = JSON.parse(parsedResponse.data.response);
-          } catch (cause) {
-            throw malformedOutput(cause);
-          }
+          json = parseJson(
+            parsedResponse.data.response,
+            "Workers AI response field",
+          );
         } else {
           json = parsedResponse.data.response;
         }
       } else {
-        try {
-          json = JSON.parse(
-            parsedResponse.data.choices[0].message.content,
-          );
-        } catch (cause) {
-          throw malformedOutput(cause);
-        }
+        json = parseJson(
+          parsedResponse.data.choices[0].message.content,
+          "Workers AI choices content",
+        );
       }
 
       const parsedJson = schema.safeParse(json);

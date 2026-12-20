@@ -146,4 +146,26 @@ describe("runAnalysis", () => {
       ),
     ).rejects.toBeInstanceOf(ProviderFailure);
   });
+
+  it("passes schema validation when extracted location/title are empty", async () => {
+    const emptyExtraction: ExtractedAd = {
+      ...validExtraction,
+      employer: null,
+      title: null,
+      location: null,
+      mustHave: [],
+      niceToHave: [],
+    };
+    const result = await runAnalysis(
+      { adText: "Software Developer" },
+      {
+        provider: new FakeProvider(emptyExtraction),
+        profileFacts,
+        gateConfig,
+        culture: DEFAULT_CULTURE_PREFERENCES,
+      },
+    );
+    expect(result.verdict).toBeDefined();
+    expect(result.extracted.title).toBeNull();
+  });
 });

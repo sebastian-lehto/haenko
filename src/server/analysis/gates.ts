@@ -11,6 +11,10 @@ import type {
 
 const TARGET_CITIES = ["Helsinki", "Espoo", "Vantaa"];
 
+function evidenceOrNull(line: number, quote: string): { line: number; quote: string } | null {
+  return quote.length > 0 ? { line, quote } : null;
+}
+
 export interface GateInputs {
   ad: ExtractedAd;
   profileFacts: ProfileFactRef[];
@@ -63,7 +67,7 @@ function evaluateLocationGate(
       "location",
       config,
       "warning",
-      { line: 1, quote: ad.location ?? "" },
+      evidenceOrNull(1, ad.location ?? ""),
       "Fully remote role; country not clearly Finland.",
     );
   }
@@ -73,7 +77,7 @@ function evaluateLocationGate(
       "location",
       config,
       "warning",
-      { line: 1, quote: ad.location ?? "" },
+      evidenceOrNull(1, ad.location ?? ""),
       "Target city but work arrangement unclear.",
     );
   }
@@ -83,7 +87,7 @@ function evaluateLocationGate(
       "location",
       config,
       "hardReject",
-      { line: 1, quote: ad.location ?? "" },
+      evidenceOrNull(1, ad.location ?? ""),
       "On-site role outside Helsinki/Espoo/Vantaa.",
     );
   }
@@ -92,7 +96,7 @@ function evaluateLocationGate(
     "location",
     config,
     "warning",
-    { line: 1, quote: ad.location ?? "" },
+    evidenceOrNull(1, ad.location ?? ""),
     "Location or arrangement unclear.",
   );
 }
@@ -110,7 +114,7 @@ function evaluateSeniorityGate(
       "seniority",
       config,
       config.mode === "hard_reject" ? "hardReject" : "warning",
-      { line: 1, quote: ad.title ?? "" },
+      evidenceOrNull(1, ad.title ?? ""),
       `Clearly ${ad.seniority} role; owner has no paid software-developer employment.`,
     );
   }
@@ -120,7 +124,7 @@ function evaluateSeniorityGate(
       "seniority",
       config,
       "warning",
-      { line: 1, quote: ad.title ?? "" },
+      evidenceOrNull(1, ad.title ?? ""),
       "Seniority not stated; treat as warning.",
     );
   }
@@ -141,7 +145,7 @@ function evaluateRoleTypeGate(
       "roleType",
       config,
       "hardReject",
-      { line: 1, quote: ad.title ?? "" },
+      evidenceOrNull(1, ad.title ?? ""),
       "Non-software development role.",
     );
   }
@@ -151,7 +155,7 @@ function evaluateRoleTypeGate(
       "roleType",
       config,
       "warning",
-      { line: 1, quote: ad.title ?? "" },
+      evidenceOrNull(1, ad.title ?? ""),
       "Role type unclear.",
     );
   }
@@ -196,7 +200,7 @@ function evaluateProfessionalExperienceGate(
       "professionalExperience",
       config,
       config.mode === "hard_reject" ? "hardReject" : "warning",
-      { line: 1, quote: "" },
+      null,
       "Mandatory 5+ years professional software development; owner has none.",
     );
   }
@@ -206,7 +210,7 @@ function evaluateProfessionalExperienceGate(
       "professionalExperience",
       config,
       "warning",
-      { line: 1, quote: "" },
+      null,
       "Mandatory 3–4 years professional experience; owner has project/studies only.",
     );
   }

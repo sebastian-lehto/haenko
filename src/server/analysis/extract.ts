@@ -168,6 +168,32 @@ export function normalizeExtraction(
   };
 }
 
+export function isEmptyExtraction(extracted: ExtractedAd): boolean {
+  return (
+    extracted.employer === null &&
+    extracted.title === null &&
+    extracted.location === null &&
+    extracted.arrangement === "unclear" &&
+    extracted.seniority === "unclear" &&
+    extracted.roleType === "unclear" &&
+    extracted.mustHave.length === 0 &&
+    extracted.niceToHave.length === 0 &&
+    extracted.technologies.length === 0 &&
+    extracted.languages.length === 0 &&
+    extracted.applicationLanguage === "unclear" &&
+    extracted.redFlags.length === 0
+  );
+}
+
+const EMPTY_EXTRACTION_FEEDBACK_SUFFIX = `
+The previous extraction returned no usable fields. The advertisement is real and
+contains a job title, location, requirements, and technologies. Extract at least
+the title, location, arrangement, seniority, roleType, and mustHave/niceToHave
+requirements. Every requirement must include an "evidence" object with a
+1-based "line" number and an exact verbatim "quote" from that line. Return a
+complete JSON object; do not return an empty object or omit fields.
+`.trim();
+
 async function requestExtraction(
   provider: AiProvider,
   prompt: string,
@@ -191,20 +217,36 @@ export async function extractAd(
     try {
       const raw = await requestExtraction(provider, prompt, extractionRequestSchema);
       const { extracted } = normalizeExtraction(raw);
+
+      if (isEmptyExtraction(extracted)) {
+        const emptyError = new ProviderFailure(
+          "MALFORMED_OUTPUT",
+          "Extraction returned no usable advertisement fields.",
+        );
+        throw emptyError;
+      }
+
       return extracted;
     } catch (cause) {
       lastError = cause;
       if (cause instanceof ProviderFailure) {
-        // On malformed output or provider schema rejection, retry once with
-        // feedback so the model corrects its output.
-        const feedback =
-          `${prompt}\n\nYour previous response was rejected by the output schema:\n` +
-          `${cause instanceof Error ? cause.message : String(cause)}\n\n` +
-          `Return a JSON object that conforms to the schema. Every requirement must include an "evidence" object with a 1-based "line" number and an exact verbatim "quote" from that line. Do not omit required fields; use null for unknown text and "unclear" for unknown enums.`;
+        const feedbackSuffix =
+          cause.message.includes("no usable advertisement fields")
+            ? EMPTY_EXTRACTION_FEEDBACK_SUFFIX
+            : `\n\nYour previous response was rejected by the output schema:\n${cause instanceof Error ? cause.message : String(cause)}\nReturn a JSON object that conforms to the schema. Every requirement must include an "evidence" object with a 1-based "line" number and an exact verbatim "quote" from that line. Do not omit required fields; use null for unknown text and "unclear" for unknown enums.`;
+
+        const feedback = `${prompt}${feedbackSuffix}`;
+
         try {
           const raw = await requestExtraction(provider, feedback, extractionRequestSchema);
           const { extracted } = normalizeExtraction(raw);
-          return extracted;
+          if (!isEmptyExtraction(extracted)) {
+            return extracted;
+          }
+          lastError = new ProviderFailure(
+            "MALFORMED_OUTPUT",
+            "Retry extraction returned no usable advertisement fields.",
+          );
         } catch (retryCause) {
           lastError = retryCause;
         }

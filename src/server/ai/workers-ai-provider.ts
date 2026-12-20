@@ -74,14 +74,25 @@ function parseJson(text: string, causeLabel: string): unknown {
   } catch (cause) {
     throw malformedOutput(
       new Error(`${causeLabel}: ${cause instanceof Error ? cause.message : String(cause)}`),
+      text,
     );
   }
 }
 
-function malformedOutput(cause?: unknown): ProviderFailure {
+function malformedOutput(
+  cause?: unknown,
+  rawResponse?: unknown,
+): ProviderFailure {
+  const preview =
+    rawResponse === undefined
+      ? ""
+      : ` Raw response preview: ${JSON.stringify(rawResponse).slice(0, 500)}`;
+  console.log(
+    `[haenko:ai] Workers AI malformed output. Cause: ${cause instanceof Error ? cause.message : String(cause)}${preview}`,
+  );
   return new ProviderFailure(
     "MALFORMED_OUTPUT",
-    "Workers AI returned output that did not match the required schema.",
+    `Workers AI returned output that did not match the required schema.${preview}`,
     cause === undefined ? undefined : { cause },
   );
 }
@@ -191,7 +202,7 @@ export function createWorkersAiProvider(
 
       const parsedResponse = workersAiResponseSchema.safeParse(rawResponse);
       if (!parsedResponse.success) {
-        throw malformedOutput(parsedResponse.error);
+        throw malformedOutput(parsedResponse.error, rawResponse);
       }
 
       let json: unknown;

@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import type { NeuronQuotaStore } from "../quota/d1-quota";
+import { DAILY_NEURON_LIMIT } from "../quota/d1-quota";
 import {
   type AiProvider,
   type AiProviderRequest,
@@ -139,6 +140,9 @@ export function createWorkersAiProvider(
       }
 
       if (reserved === null) {
+        console.log(
+          `[haenko:ai] QUOTA_EXCEEDED: daily Neuron limit (${DAILY_NEURON_LIMIT}) reached for ${utcDay(clock())}`,
+        );
         throw new ProviderFailure(
           "QUOTA_EXCEEDED",
           "The application daily Neuron quota is exhausted.",

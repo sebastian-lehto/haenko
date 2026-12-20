@@ -54,3 +54,19 @@
     padding: 32px 24px;
   }
 }
+
+.button {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 10px 20px;
+  background: #0f172a;
+  color: #ffffff;
+  text-decoration: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.button:hover {
+  background: #1e293b;
+}

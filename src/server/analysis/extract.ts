@@ -256,7 +256,7 @@ export async function extractAd(
 
   throw new ProviderFailure(
     "MALFORMED_OUTPUT",
-    "Workers AI could not extract a valid advertisement after retries.",
+    `Workers AI could not extract a valid advertisement after retries. Last error code: ${lastError instanceof ProviderFailure ? lastError.code : "unknown"}, message: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
     { cause: lastError },
   );
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { runAnalysis } from "./pipeline";
 import type { AiProvider, AiProviderRequest } from "../ai/provider";
+import { ProviderFailure } from "../ai/provider";
 import type {
   ExtractedAd,
   GateConfigMap,
@@ -104,7 +105,7 @@ describe("runAnalysis", () => {
     ).rejects.toThrow();
   });
 
-  it("throws on invalid evidence", async () => {
+  it("filters invalid evidence instead of throwing", async () => {
     const badExtraction: ExtractedAd = {
       ...validExtraction,
       mustHave: [
@@ -115,34 +116,34 @@ describe("runAnalysis", () => {
         },
       ],
     };
-    await expect(
-      runAnalysis(
-        { adText: "Software Developer\nRequired: Java" },
-        { provider: new FakeProvider(badExtraction), profileFacts, gateConfig, culture: DEFAULT_CULTURE_PREFERENCES },
-      ),
-    ).rejects.toThrow();
+    const result = await runAnalysis(
+      { adText: "Software Developer\nRequired: Java" },
+      {
+        provider: new FakeProvider(badExtraction),
+        profileFacts,
+        gateConfig,
+        culture: DEFAULT_CULTURE_PREFERENCES,
+      },
+    );
+    expect(result.extracted.mustHave).toHaveLength(0);
   });
 
-  it("validates the extraction schema", async () => {
-    class SchemaRejectingProvider implements AiProvider {
+  it("rejects when extraction fails after retries", async () => {
+    class AlwaysFailingProvider implements AiProvider {
       async generateJson<T>(request: AiProviderRequest<T>): Promise<T> {
-        const parsed = request.schema.safeParse({ notARealField: true });
-        if (!parsed.success) {
-          throw new z.ZodError(parsed.error.issues);
-        }
-        return parsed.data as T;
+        throw new ProviderFailure("MALFORMED_OUTPUT", "test failure");
       }
     }
     await expect(
       runAnalysis(
         { adText: "Software Developer\nRequired: React" },
         {
-          provider: new SchemaRejectingProvider(),
-        profileFacts,
-        gateConfig,
-        culture: DEFAULT_CULTURE_PREFERENCES,
-      },
+          provider: new AlwaysFailingProvider(),
+          profileFacts,
+          gateConfig,
+          culture: DEFAULT_CULTURE_PREFERENCES,
+        },
       ),
-    ).rejects.toBeInstanceOf(z.ZodError);
+    ).rejects.toBeInstanceOf(ProviderFailure);
   });
 });

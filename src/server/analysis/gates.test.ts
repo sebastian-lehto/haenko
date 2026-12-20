@@ -45,6 +45,25 @@ describe("evaluateAllGates", () => {
     expect(location?.outcome).toBe("none");
   });
 
+  it("never emits empty-quote evidence", () => {
+    const results = evaluateAllGates({
+      ad: adWith({ location: null, title: null, arrangement: "onsite" }),
+      profileFacts,
+      gateConfig: {
+        location: enabledHard,
+        seniority: disabled,
+        roleType: disabled,
+        professionalExperience: enabledHard,
+        language: disabled,
+      },
+    });
+    for (const result of results) {
+      if (result.evidence !== null) {
+        expect(result.evidence.quote.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it("hard-rejects an on-site role outside target cities", () => {
     const results = evaluateAllGates({
       ad: adWith({ location: "Tampere", arrangement: "onsite" }),

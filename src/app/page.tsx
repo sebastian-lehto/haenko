@@ -15,6 +15,10 @@ export default function Home() {
           intentionally disabled until their eligibility and billing decisions
           are resolved.
         </p>
+
+        <a href="/analyze" className={styles.button}>
+          Evaluate a job advertisement
+        </a>
       </section>
     </main>
   );

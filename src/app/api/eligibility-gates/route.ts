@@ -1,0 +1,49 @@
+import { NextResponse } from "next/server";
+
+import { D1EligibilityGates } from "../../../server/gates/d1-eligibility-gates";
+import { requireOwner } from "../../../server/auth/require-owner";
+import type { GateConfigMap } from "../../../server/analysis/types";
+
+export async function GET(request: Request) {
+  const { env } = await import("cloudflare:workers");
+  const session = await requireOwner(request, env);
+
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const repository = new D1EligibilityGates(env.DB);
+  const gateConfig = await repository.seedIfEmpty(session.user.id);
+
+  return NextResponse.json({ gateConfig });
+}
+
+export async function PUT(request: Request) {
+  const { env } = await import("cloudflare:workers");
+  const session = await requireOwner(request, env);
+
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    }
+    throw error;
+  }
+
+  const patch = body as Partial<GateConfigMap>;
+  const repository = new D1EligibilityGates(env.DB);
+  const current = await repository.get(session.user.id);
+
+  const saved = await repository.set(session.user.id, {
+    ...current,
+    ...patch,
+  });
+
+  return NextResponse.json({ gateConfig: saved });
+}

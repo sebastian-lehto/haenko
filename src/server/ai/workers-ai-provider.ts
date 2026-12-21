@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import type { NeuronQuotaStore } from "../quota/d1-quota";
+import { AI_QUOTA_POLICY } from "./quota-policy";
 import {
   type AiProvider,
   type AiProviderRequest,
@@ -11,7 +12,8 @@ import {
   WORKERS_AI_MODEL,
 } from "./provider";
 
-export const REQUEST_NEURON_RESERVATION = 305;
+export const REQUEST_NEURON_RESERVATION =
+  AI_QUOTA_POLICY.reservationNeuronsPerCall;
 
 const requestSchema = z
   .object({

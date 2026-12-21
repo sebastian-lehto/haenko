@@ -44,32 +44,37 @@ const gateConfig: GateConfigMap = {
   language: { enabled: false, mode: "warning", values: {} },
 };
 
-class FakeProvider implements AiProvider {
-  constructor(private readonly result: unknown) {}
+class TwoPassFakeProvider implements AiProvider {
+  private calls = 0;
+  constructor(
+    private readonly structure: unknown,
+    private readonly requirements: unknown,
+  ) {}
   async generateJson<T>(request: AiProviderRequest<T>): Promise<T> {
-    return this.result as T;
+    this.calls += 1;
+    if (this.calls === 1) {
+      return this.structure as T;
+    }
+    return this.requirements as T;
   }
 }
 
-const validExtraction: ExtractedAd = {
+const validStructure = {
   employer: null,
   title: "Software Developer",
   location: "Helsinki",
   arrangement: "hybrid",
   seniority: "mid",
   roleType: "software",
-  mustHave: [
-    {
-      text: "React",
-      category: "must-have",
-      evidence: { line: 2, quote: "React" },
-    },
-  ],
-  niceToHave: [],
   technologies: [],
   languages: [],
   applicationLanguage: "unclear",
   redFlags: [],
+};
+
+const validRequirements = {
+  mustHave: [{ text: "React", line: 2 }],
+  niceToHave: [],
 };
 
 describe("runAnalysis", () => {
@@ -84,7 +89,7 @@ describe("runAnalysis", () => {
     const result = await runAnalysis(
       { adText: "Software Developer\nRequired: React\nHelsinki" },
       {
-        provider: new FakeProvider(validExtraction),
+        provider: new TwoPassFakeProvider(validStructure, validRequirements),
         profileFacts: professionalFacts,
         gateConfig,
         culture: DEFAULT_CULTURE_PREFERENCES,
@@ -100,26 +105,24 @@ describe("runAnalysis", () => {
     await expect(
       runAnalysis(
         { adText: "" },
-        { provider: new FakeProvider(validExtraction), profileFacts, gateConfig, culture: DEFAULT_CULTURE_PREFERENCES },
+        {
+          provider: new TwoPassFakeProvider(validStructure, validRequirements),
+          profileFacts,
+          gateConfig,
+          culture: DEFAULT_CULTURE_PREFERENCES,
+        },
       ),
     ).rejects.toThrow();
   });
 
-  it("filters invalid evidence instead of throwing", async () => {
-    const badExtraction: ExtractedAd = {
-      ...validExtraction,
-      mustHave: [
-        {
-          text: "Java",
-          category: "must-have",
-          evidence: { line: 99, quote: "Java" },
-        },
-      ],
-    };
+  it("drops requirements with invalid line numbers", async () => {
     const result = await runAnalysis(
       { adText: "Software Developer\nRequired: Java" },
       {
-        provider: new FakeProvider(badExtraction),
+        provider: new TwoPassFakeProvider(
+          { ...validStructure, title: "Software Developer" },
+          { mustHave: [{ text: "Java", line: 99 }], niceToHave: [] },
+        ),
         profileFacts,
         gateConfig,
         culture: DEFAULT_CULTURE_PREFERENCES,
@@ -148,18 +151,19 @@ describe("runAnalysis", () => {
   });
 
   it("passes schema validation when extracted location/title are empty", async () => {
-    const emptyExtraction: ExtractedAd = {
-      ...validExtraction,
+    const emptyStructure = {
+      ...validStructure,
       employer: null,
       title: null,
       location: null,
-      mustHave: [],
-      niceToHave: [],
     };
     const result = await runAnalysis(
       { adText: "Software Developer" },
       {
-        provider: new FakeProvider(emptyExtraction),
+        provider: new TwoPassFakeProvider(
+          emptyStructure,
+          { mustHave: [{ text: "React", line: 1 }], niceToHave: [] },
+        ),
         profileFacts,
         gateConfig,
         culture: DEFAULT_CULTURE_PREFERENCES,

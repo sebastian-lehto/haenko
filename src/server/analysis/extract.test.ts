@@ -1,85 +1,184 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeExtraction, isEmptyExtraction } from "./extract";
-import type { ExtractedAd } from "./types";
+import {
+  combineExtraction,
+  extractAd,
+  extractRequirements,
+  extractStructure,
+  isEmptyRequirements,
+  isEmptyStructure,
+  normalizeRequirements,
+  normalizeStructure,
+  type RequirementLine,
+  type StructureExtraction,
+} from "./extract";
 import type { AiProvider, AiProviderRequest } from "../ai/provider";
 import { ProviderFailure } from "../ai/provider";
 
-describe("normalizeExtraction", () => {
+describe("normalizeStructure", () => {
   it("defaults missing optional fields", () => {
-    const result = normalizeExtraction({ title: "Dev" });
-    expect(result.extracted.title).toBe("Dev");
-    expect(result.extracted.employer).toBeNull();
-    expect(result.extracted.arrangement).toBe("unclear");
-    expect(result.extracted.mustHave).toEqual([]);
-    expect(result.extracted.niceToHave).toEqual([]);
-    expect(result.droppedRequirements).toBe(0);
+    const result = normalizeStructure({ title: "Dev" });
+    expect(result.title).toBe("Dev");
+    expect(result.employer).toBeNull();
+    expect(result.arrangement).toBe("unclear");
+    expect(result.technologies).toEqual([]);
+    expect(result.redFlags).toEqual([]);
   });
 
   it("coerces invalid enums to unclear", () => {
-    const result = normalizeExtraction({
+    const result = normalizeStructure({
       arrangement: "somestate",
       seniority: "senior",
       roleType: "whatever",
     });
-    expect(result.extracted.arrangement).toBe("unclear");
-    expect(result.extracted.seniority).toBe("senior");
-    expect(result.extracted.roleType).toBe("unclear");
+    expect((result as StructureExtraction).arrangement).toBe("unclear");
+    expect((result as StructureExtraction).seniority).toBe("senior");
+    expect((result as StructureExtraction).roleType).toBe("unclear");
   });
 
-  it("drops requirements without evidence", () => {
-    const result = normalizeExtraction({
+  it("returns empty structure for non-object input", () => {
+    const result = normalizeStructure("not an object");
+    expect(result.title).toBeNull();
+    expect(result.technologies).toEqual([]);
+  });
+});
+
+describe("normalizeRequirements", () => {
+  it("keeps valid requirements with text and line", () => {
+    const result = normalizeRequirements({
       mustHave: [
-        { text: "React", evidence: { line: 1, quote: "React" } },
-        { text: "Node" },
-        { text: "" },
+        { text: "React", line: 5 },
+        { text: "", line: 6 },
+        { text: "Node", line: "not-a-number" },
+        { text: "Java", line: 7 },
       ],
     });
-    expect(result.extracted.mustHave).toHaveLength(1);
-    expect(result.extracted.mustHave[0]?.text).toBe("React");
-    expect(result.droppedRequirements).toBe(2);
+    expect(result.mustHave).toEqual([
+      { text: "React", line: 5 },
+      { text: "Java", line: 7 },
+    ]);
   });
 
-  it("returns empty extraction for non-object input", () => {
-    const result = normalizeExtraction("not an object");
-    expect(result.extracted.mustHave).toEqual([]);
-    expect(result.extracted.title).toBeNull();
+  it("returns empty for non-object input", () => {
+    const result = normalizeRequirements("not an object");
+    expect(result.mustHave).toEqual([]);
+    expect(result.niceToHave).toEqual([]);
   });
+});
 
-  it("detects empty extraction", () => {
-    const empty = {
+describe("isEmptyStructure", () => {
+  it("detects empty structure", () => {
+    const empty: StructureExtraction = {
       employer: null,
       title: null,
       location: null,
       arrangement: "unclear",
       seniority: "unclear",
       roleType: "unclear",
-      mustHave: [],
-      niceToHave: [],
       technologies: [],
       languages: [],
       applicationLanguage: "unclear",
       redFlags: [],
-    } as ExtractedAd;
-    expect(isEmptyExtraction(empty)).toBe(true);
+    };
+    expect(isEmptyStructure(empty)).toBe(true);
   });
 
-  it("detects non-empty extraction", () => {
-    const notEmpty = {
+  it("detects non-empty structure", () => {
+    const notEmpty: StructureExtraction = {
       employer: null,
       title: "Junior Developer",
       location: null,
       arrangement: "unclear",
       seniority: "unclear",
       roleType: "unclear",
-      mustHave: [],
-      niceToHave: [],
       technologies: [],
       languages: [],
       applicationLanguage: "unclear",
       redFlags: [],
-    } as ExtractedAd;
-    expect(isEmptyExtraction(notEmpty)).toBe(false);
+    };
+    expect(isEmptyStructure(notEmpty)).toBe(false);
+  });
+});
+
+describe("isEmptyRequirements", () => {
+  it("detects empty requirements", () => {
+    expect(isEmptyRequirements({ mustHave: [], niceToHave: [] })).toBe(true);
+  });
+
+  it("detects non-empty requirements", () => {
+    expect(
+      isEmptyRequirements({
+        mustHave: [{ text: "React", line: 1 }],
+        niceToHave: [],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("combineExtraction", () => {
+  const lines = [
+    "Junior Fullstack Developer",
+    "Helsinki",
+    "2+ years of work experience in fullstack development",
+    "Working skills in React.js",
+  ];
+
+  it("combines structure and requirements with server-side evidence", () => {
+    const structure: StructureExtraction = {
+      employer: null,
+      title: "Junior Fullstack Developer",
+      location: "Helsinki",
+      arrangement: "hybrid",
+      seniority: "junior",
+      roleType: "software",
+      technologies: ["React"],
+      languages: ["Finnish", "English"],
+      applicationLanguage: "en",
+      redFlags: [],
+    };
+
+    const requirements = {
+      mustHave: [
+        { text: "React.js", line: 4 },
+        { text: "2+ years experience", line: 3 },
+      ],
+      niceToHave: [],
+    };
+
+    const result = combineExtraction(structure, requirements, lines);
+
+    expect(result.title).toBe("Junior Fullstack Developer");
+    expect(result.location).toBe("Helsinki");
+    expect(result.mustHave).toHaveLength(2);
+
+    const reactReq = result.mustHave.find((r) => r.text === "React.js");
+    expect(reactReq?.evidence).toEqual({ line: 4, quote: "Working skills in React.js" });
+
+    const yearsReq = result.mustHave.find((r) => r.text === "2+ years experience");
+    expect(yearsReq?.evidence).toEqual({ line: 3, quote: "2+ years of work experience in fullstack development" });
+  });
+
+  it("drops requirements with invalid line numbers", () => {
+    const structure: StructureExtraction = {
+      employer: null,
+      title: "Dev",
+      location: null,
+      arrangement: "unclear",
+      seniority: "unclear",
+      roleType: "unclear",
+      technologies: [],
+      languages: [],
+      applicationLanguage: "unclear",
+      redFlags: [],
+    };
+
+    const requirements = {
+      mustHave: [{ text: "Missing", line: 999 }],
+      niceToHave: [],
+    };
+
+    const result = combineExtraction(structure, requirements, lines);
+    expect(result.mustHave).toHaveLength(0);
   });
 });
 
@@ -96,55 +195,98 @@ class FlakyProvider implements AiProvider {
   }
 }
 
-class EmptyThenValidProvider implements AiProvider {
-  private attempts = 0;
+class StructureThenRequirementsProvider implements AiProvider {
+  private calls = 0;
+  constructor(
+    private readonly structure: unknown,
+    private readonly requirements: unknown,
+  ) {}
+
   async generateJson<T>(_request: AiProviderRequest<T>): Promise<T> {
-    this.attempts += 1;
-    if (this.attempts === 1) {
-      return {} as T;
+    this.calls += 1;
+    if (this.calls === 1) {
+      return this.structure as T;
     }
-    return {
-      title: "Dev",
-      mustHave: [{ text: "React", evidence: { line: 1, quote: "React" } }],
-    } as T;
+    return this.requirements as T;
   }
 }
 
-describe("extractAd retry", () => {
+describe("extractStructure retry", () => {
   it("retries once with feedback and returns normalized result", async () => {
-    const { extractAd } = await import("./extract");
     const provider = new FlakyProvider(
       null,
-      {
-        title: "Dev",
-        mustHave: [{ text: "React", evidence: { line: 1, quote: "React" } }],
-      },
+      { title: "Dev", technologies: ["React"] },
     );
 
-    const result = await extractAd(provider, "prompt");
+    const result = await extractStructure(provider, "prompt");
     expect(result.title).toBe("Dev");
-    expect(result.mustHave).toHaveLength(1);
+    expect(result.technologies).toEqual(["React"]);
   });
 
-  it("retries on empty extraction and returns valid result", async () => {
-    const { extractAd } = await import("./extract");
-    const provider = new EmptyThenValidProvider();
-    const result = await extractAd(provider, "prompt");
-    expect(result.title).toBe("Dev");
-  });
-
-  it("throws when extraction stays empty after retries", async () => {
-    const { extractAd } = await import("./extract");
-    const provider = new EmptyThenValidProvider();
-    // Force both attempts to return empty by not overriding - actually EmptyThenValidProvider returns valid on 2nd.
-    // Use a provider that always returns empty:
+  it("throws when structure stays empty after retries", async () => {
     class AlwaysEmptyProvider implements AiProvider {
       async generateJson<T>(_request: AiProviderRequest<T>): Promise<T> {
         return {} as T;
       }
     }
     await expect(
-      extractAd(new AlwaysEmptyProvider(), "prompt"),
+      extractStructure(new AlwaysEmptyProvider(), "prompt"),
     ).rejects.toBeInstanceOf(ProviderFailure);
+  });
+});
+
+describe("extractRequirements retry", () => {
+  it("retries once with feedback and returns normalized result", async () => {
+    const provider = new FlakyProvider(
+      null,
+      { mustHave: [{ text: "React", line: 1 }] },
+    );
+
+    const result = await extractRequirements(provider, "prompt");
+    expect(result.mustHave).toEqual([{ text: "React", line: 1 }]);
+  });
+
+  it("throws when requirements stay empty after retries", async () => {
+    class AlwaysEmptyProvider implements AiProvider {
+      async generateJson<T>(_request: AiProviderRequest<T>): Promise<T> {
+        return {} as T;
+      }
+    }
+    await expect(
+      extractRequirements(new AlwaysEmptyProvider(), "prompt"),
+    ).rejects.toBeInstanceOf(ProviderFailure);
+  });
+});
+
+describe("extractAd two-pass", () => {
+  it("combines structure and requirements into a full extraction", async () => {
+    const provider = new StructureThenRequirementsProvider(
+      {
+        title: "Junior Developer",
+        location: "Helsinki",
+        seniority: "junior",
+        roleType: "software",
+      },
+      {
+        mustHave: [{ text: "React", line: 2 }],
+        niceToHave: [],
+      },
+    );
+
+    const lines = ["Junior Developer", "React skills required", "Helsinki"];
+    const result = await extractAd(
+      provider,
+      "structure prompt",
+      "requirements prompt",
+      lines,
+    );
+
+    expect(result.title).toBe("Junior Developer");
+    expect(result.location).toBe("Helsinki");
+    expect(result.mustHave).toHaveLength(1);
+    expect(result.mustHave[0]?.evidence).toEqual({
+      line: 2,
+      quote: "React skills required",
+    });
   });
 });

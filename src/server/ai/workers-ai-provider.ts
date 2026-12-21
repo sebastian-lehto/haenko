@@ -87,7 +87,7 @@ function malformedOutput(
   const preview =
     rawResponse === undefined
       ? ""
-      : ` Raw response preview: ${JSON.stringify(rawResponse).slice(0, 500)}`;
+      : ` Raw response preview: ${JSON.stringify(rawResponse)}`;
   console.log(
     `[haenko:ai] Workers AI malformed output. Cause: ${cause instanceof Error ? cause.message : String(cause)}${preview}`,
   );

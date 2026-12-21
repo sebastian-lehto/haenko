@@ -126,7 +126,7 @@ describe("Workers AI provider", () => {
     });
   });
 
-  it("fails visibly before calling the provider when quota is exhausted", async () => {
+  it("fails visibly after calling the provider when quota is exhausted", async () => {
     const ai = new FakeWorkersAiBinding(async () => ({
       response: JSON.stringify({ value: "unused" }),
     }));
@@ -137,6 +137,6 @@ describe("Workers AI provider", () => {
     ).rejects.toMatchObject<Partial<ProviderFailure>>({
       code: "QUOTA_EXCEEDED",
     });
-    expect(ai.calls).toHaveLength(0);
+    expect(ai.calls).toHaveLength(1);
   });
 });

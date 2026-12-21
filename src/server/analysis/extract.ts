@@ -14,28 +14,28 @@ import {
 
 // Pass 1: structure extraction (no requirements, tiny output)
 export const structureRequestSchema = z.object({
-  employer: z.string().max(200).nullable(),
-  title: z.string().max(200).nullable(),
-  location: z.string().max(200).nullable(),
-  arrangement: z.string().max(30),
-  seniority: z.string().max(30),
-  roleType: z.string().max(30),
-  technologies: z.array(z.string().max(100)).max(50),
-  languages: z.array(z.string().max(100)).max(20),
-  applicationLanguage: z.string().max(30),
-  redFlags: z.array(z.string().max(200)).max(20),
-}).strict();
+  employer: z.string().max(200).nullable().optional(),
+  title: z.string().max(200).nullable().optional(),
+  location: z.string().max(200).nullable().optional(),
+  arrangement: z.string().max(30).optional(),
+  seniority: z.string().max(30).optional(),
+  roleType: z.string().max(30).optional(),
+  technologies: z.array(z.string().max(100)).max(50).optional(),
+  languages: z.array(z.string().max(100)).max(20).optional(),
+  applicationLanguage: z.string().max(30).optional(),
+  redFlags: z.array(z.string().max(200)).max(20).optional(),
+});
 
 // Pass 2: requirement line schema (text + line number, no quote — quote added server-side)
 const requirementLineSchema = z.object({
   text: z.string().min(1).max(500),
   line: z.number().int().positive(),
-}).strict();
+});
 
 export const requirementsRequestSchema = z.object({
-  mustHave: z.array(requirementLineSchema).max(50),
-  niceToHave: z.array(requirementLineSchema).max(50),
-}).strict();
+  mustHave: z.array(requirementLineSchema).max(50).optional(),
+  niceToHave: z.array(requirementLineSchema).max(50).optional(),
+});
 
 export interface StructureExtraction {
   employer: string | null;
@@ -204,6 +204,7 @@ async function generateJsonWithRetry(
   schema: z.ZodType<unknown>,
   emptyCheck: (value: unknown) => boolean,
   emptyFeedbackSuffix: string,
+  operation: string,
 ): Promise<unknown> {
   for (let attempt = 0; attempt <= 1; attempt++) {
     try {
@@ -211,19 +212,28 @@ async function generateJsonWithRetry(
         prompt,
         schema,
         timeoutMs: 15_000,
+        operation,
+        attempt: attempt + 1,
       });
       if (emptyCheck(raw)) {
+        console.warn({
+          event: "haenko_ai_output_rejected",
+          operation,
+          attempt: attempt + 1,
+          stage: "empty_output",
+        });
         throw new ProviderFailure(
           "MALFORMED_OUTPUT",
           EMPTY_EXTRACTION_MESSAGE,
+          undefined,
+          { stage: "output_schema", operation },
         );
       }
       return raw;
     } catch (cause) {
       const retryable =
         cause instanceof ProviderFailure &&
-        (cause.message === EMPTY_EXTRACTION_MESSAGE ||
-          cause.code === "MALFORMED_OUTPUT");
+        cause.message === EMPTY_EXTRACTION_MESSAGE;
       if (!retryable || attempt === 1) {
         throw cause;
       }
@@ -237,6 +247,8 @@ async function generateJsonWithRetry(
   throw new ProviderFailure(
     "MALFORMED_OUTPUT",
     "Workers AI could not extract valid output after one retry.",
+    undefined,
+    { stage: "output_schema", operation },
   );
 }
 
@@ -250,6 +262,7 @@ export async function extractStructure(
     structureRequestSchema,
     (value) => isEmptyStructure(normalizeStructure(value)),
     STRUCTURE_EMPTY_FEEDBACK,
+    "job_ad_structure",
   );
   return normalizeStructure(raw);
 }
@@ -264,6 +277,7 @@ export async function extractRequirements(
     requirementsRequestSchema,
     (value) => isEmptyRequirements(normalizeRequirements(value)),
     REQUIREMENTS_EMPTY_FEEDBACK,
+    "job_ad_requirements",
   );
   return normalizeRequirements(raw);
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { AiProvider } from "../../../server/ai/provider";
+import { ProviderFailure } from "../../../server/ai/provider";
+import type { AiProvider } from "../../../server/ai/provider";
 import {
   createWorkersAiProvider,
   type WorkersAiBinding,
@@ -26,6 +27,7 @@ interface D1Database {
 async function buildDependencies(
   env: { DB: unknown; AI: unknown },
   userId: string,
+  correlationId: string,
 ): Promise<{
   provider: AiProvider;
   profileFacts: ProfileFactRef[];
@@ -41,7 +43,9 @@ async function buildDependencies(
   const gateConfig = await gatesRepository.seedIfEmpty(userId);
 
   const quota = new D1NeuronQuota(database);
-  const provider = createWorkersAiProvider(ai as WorkersAiBinding, quota);
+  const provider = createWorkersAiProvider(ai as WorkersAiBinding, quota, {
+    correlationId,
+  });
 
   return {
     provider,
@@ -68,7 +72,8 @@ export async function POST(request: Request) {
     throw error;
   }
 
-  const deps = await buildDependencies(env, session.user.id);
+  const correlationId = request.headers.get("cf-ray") ?? crypto.randomUUID();
+  const deps = await buildDependencies(env, session.user.id, correlationId);
 
   let result: AnalysisResult;
   try {
@@ -78,6 +83,16 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: error.message,
+          ...(error instanceof ProviderFailure
+            ? {
+                diagnostic: {
+                  correlationId,
+                  code: error.code,
+                  stage: error.stage,
+                  operation: error.operation,
+                },
+              }
+            : {}),
           version: env.VERSION,
         },
         { status: 400 },

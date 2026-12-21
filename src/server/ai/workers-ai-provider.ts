@@ -6,6 +6,7 @@ import type { NeuronQuotaStore } from "../quota/d1-quota";
 import {
   type AiProvider,
   type AiProviderRequest,
+  type ProviderFailureStage,
   ProviderFailure,
   WORKERS_AI_MODEL,
 } from "./provider";
@@ -27,7 +28,7 @@ const workersAiResponseSchema = z.union([
         z.record(z.string(), z.unknown()),
       ]),
     })
-    .strict(),
+    .passthrough(),
   z
     .object({
       choices: z
@@ -58,6 +59,7 @@ export interface WorkersAiBinding {
 export interface WorkersAiProviderOptions {
   timeoutMs?: number;
   clock?: () => Date;
+  correlationId?: string;
 }
 
 function utcDay(date: Date): string {
@@ -68,25 +70,105 @@ function stripMarkdownFences(text: string): string {
   return text.replace(/^```(?:json)?\s*/, "").replace(/```\s*$/, "").trim();
 }
 
-function parseJson(text: string, causeLabel: string): unknown {
+function safeIssues(error: z.ZodError): Array<Record<string, unknown>> {
+  return error.issues.slice(0, 8).map((issue) => ({
+    code: issue.code,
+    path: issue.path.map((part) => {
+      if (typeof part === "number") return part;
+      return typeof part === "string" && /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(part)
+        ? part
+        : "[other]";
+    }),
+    ...(issue.code === "unrecognized_keys"
+      ? { extraKeyCount: issue.keys.length }
+      : {}),
+  }));
+}
+
+function outputShape(value: unknown): Record<string, unknown> {
+  if (typeof value === "string") {
+    return { type: "string", characterCount: value.length };
+  }
+  if (Array.isArray(value)) return { type: "array", itemCount: value.length };
+  if (value !== null && typeof value === "object") {
+    return { type: "object", keyCount: Object.keys(value).length };
+  }
+  return { type: value === null ? "null" : typeof value };
+}
+
+function responseShape(value: unknown): Record<string, unknown> {
+  if (value === null || typeof value !== "object") return outputShape(value);
+  const record = value as Record<string, unknown>;
+  if ("response" in record) {
+    return { envelope: "response", ...outputShape(record.response) };
+  }
+  if (Array.isArray(record.choices)) {
+    return { envelope: "choices", choiceCount: record.choices.length };
+  }
+  return { envelope: "unknown", ...outputShape(value) };
+}
+
+function logOutputFailure(args: {
+  correlationId?: string;
+  operation: string;
+  attempt: number;
+  stage: ProviderFailureStage;
+  response?: unknown;
+  parsedOutput?: unknown;
+  issues?: z.ZodError;
+  parsePosition?: number;
+}): void {
+  console.warn({
+    event: "haenko_ai_output_rejected",
+    correlationId: args.correlationId,
+    operation: args.operation,
+    attempt: args.attempt,
+    stage: args.stage,
+    ...(args.response === undefined ? {} : { response: responseShape(args.response) }),
+    ...(args.parsedOutput === undefined ? {} : { parsedOutput: outputShape(args.parsedOutput) }),
+    ...(args.issues === undefined
+      ? {}
+      : { issueCount: args.issues.issues.length, issues: safeIssues(args.issues) }),
+    ...(args.parsePosition === undefined ? {} : { parsePosition: args.parsePosition }),
+  });
+}
+
+function parseJson(
+  text: string,
+  causeLabel: string,
+  diagnostics: {
+    correlationId?: string;
+    operation: string;
+    attempt: number;
+    response: unknown;
+  },
+): unknown {
   try {
     return JSON.parse(stripMarkdownFences(text));
   } catch (cause) {
-    throw malformedOutput(
-      new Error(`${causeLabel}: ${cause instanceof Error ? cause.message : String(cause)}`),
-    );
+    const message = cause instanceof Error ? cause.message : "";
+    const position = message.match(/position\s+(\d+)/i)?.[1];
+    logOutputFailure({
+      ...diagnostics,
+      stage: "json_parse",
+      parsePosition: position === undefined ? undefined : Number(position),
+    });
+    throw malformedOutput(causeLabel, "json_parse", diagnostics.operation);
   }
 }
 
 function malformedOutput(
+  message: string,
+  stage: ProviderFailureStage,
+  operation: string,
   cause?: unknown,
 ): ProviderFailure {
-  const failure = new ProviderFailure(
+  return new ProviderFailure(
     "MALFORMED_OUTPUT",
-    "Workers AI returned output that did not match the required schema.",
+    message,
     cause === undefined ? undefined : { cause },
+    { stage, operation },
   );
-  return failure;
 }
 
 export function createWorkersAiProvider(
@@ -102,6 +184,8 @@ export function createWorkersAiProvider(
       prompt,
       schema,
       timeoutMs: requestTimeoutMs,
+      operation: requestOperation,
+      attempt: requestAttempt,
     }: AiProviderRequest<T>): Promise<T> {
       const request = requestSchema.safeParse({
         prompt,
@@ -115,6 +199,9 @@ export function createWorkersAiProvider(
           { cause: request.error },
         );
       }
+
+      const operation = requestOperation ?? "unspecified";
+      const attempt = requestAttempt ?? 1;
 
       const effectiveTimeoutMs = request.data.timeoutMs ?? timeoutMs;
       let reserved: number | null;
@@ -176,14 +263,27 @@ export function createWorkersAiProvider(
           timeout,
         ]);
       } catch (cause) {
+        console.warn({
+          event: "haenko_ai_call_failed",
+          correlationId: options.correlationId,
+          operation,
+          attempt,
+          code: cause instanceof ProviderFailure ? cause.code : "PROVIDER_ERROR",
+        });
         if (cause instanceof ProviderFailure) {
-          throw cause;
+          throw new ProviderFailure(
+            cause.code,
+            cause.message,
+            { cause },
+            { stage: "provider_call", operation },
+          );
         }
 
         throw new ProviderFailure(
           "PROVIDER_ERROR",
           "Workers AI failed to return a response.",
           { cause },
+          { stage: "provider_call", operation },
         );
       } finally {
         if (timer !== undefined) {
@@ -193,8 +293,28 @@ export function createWorkersAiProvider(
 
       const parsedResponse = workersAiResponseSchema.safeParse(rawResponse);
       if (!parsedResponse.success) {
-        throw malformedOutput(parsedResponse.error);
+        logOutputFailure({
+          correlationId: options.correlationId,
+          operation,
+          attempt,
+          stage: "response_envelope",
+          response: rawResponse,
+          issues: parsedResponse.error,
+        });
+        throw malformedOutput(
+          "Workers AI returned an unsupported response envelope.",
+          "response_envelope",
+          operation,
+          parsedResponse.error,
+        );
       }
+
+      const diagnostics = {
+        correlationId: options.correlationId,
+        operation,
+        attempt,
+        response: rawResponse,
+      };
 
       let json: unknown;
       if ("response" in parsedResponse.data) {
@@ -202,6 +322,7 @@ export function createWorkersAiProvider(
           json = parseJson(
             parsedResponse.data.response,
             "Workers AI response field",
+            diagnostics,
           );
         } else {
           json = parsedResponse.data.response;
@@ -210,12 +331,24 @@ export function createWorkersAiProvider(
         json = parseJson(
           parsedResponse.data.choices[0].message.content,
           "Workers AI choices content",
+          diagnostics,
         );
       }
 
       const parsedJson = schema.safeParse(json);
       if (!parsedJson.success) {
-        throw malformedOutput(parsedJson.error);
+        logOutputFailure({
+          ...diagnostics,
+          stage: "output_schema",
+          parsedOutput: json,
+          issues: parsedJson.error,
+        });
+        throw malformedOutput(
+          "Workers AI returned output that did not match the required schema.",
+          "output_schema",
+          operation,
+          parsedJson.error,
+        );
       }
 
       return parsedJson.data;

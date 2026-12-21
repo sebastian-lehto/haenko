@@ -103,6 +103,12 @@ export default function AnalyzePage() {
       const payload = (await response.json()) as {
         result?: AnalysisResult;
         error?: string;
+        diagnostic?: {
+          correlationId: string;
+          code: string;
+          stage?: string;
+          operation?: string;
+        };
         version?: string;
       };
 
@@ -111,7 +117,11 @@ export default function AnalyzePage() {
       }
 
       if (!response.ok) {
-        setError(payload.error || "Analysis failed.");
+        const diagnostic = payload.diagnostic;
+        const detail = diagnostic
+          ? ` [${diagnostic.operation ?? diagnostic.code}${diagnostic.stage ? `/${diagnostic.stage}` : ""}; ${diagnostic.correlationId}]`
+          : "";
+        setError(`${payload.error || "Analysis failed."}${detail}`);
         return;
       }
 
@@ -174,7 +184,7 @@ export default function AnalyzePage() {
       <h1 className="text-2xl font-semibold">Evaluate job advertisement</h1>
       {version && (
         <p className="text-xs text-muted-foreground">
-          Deployment version: {version}
+          Build: {version}
         </p>
       )}
       <p className="text-sm text-muted-foreground">

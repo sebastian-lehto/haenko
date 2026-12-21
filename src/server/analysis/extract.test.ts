@@ -158,7 +158,7 @@ describe("combineExtraction", () => {
     expect(yearsReq?.evidence).toEqual({ line: 3, quote: "2+ years of work experience in fullstack development" });
   });
 
-  it("drops requirements with invalid line numbers", () => {
+  it("rejects requirements with invalid line numbers", () => {
     const structure: StructureExtraction = {
       employer: null,
       title: "Dev",
@@ -177,8 +177,9 @@ describe("combineExtraction", () => {
       niceToHave: [],
     };
 
-    const result = combineExtraction(structure, requirements, lines);
-    expect(result.mustHave).toHaveLength(0);
+    expect(() => combineExtraction(structure, requirements, lines)).toThrow(
+      "Workers AI referenced a missing or blank advertisement line.",
+    );
   });
 });
 
@@ -209,7 +210,6 @@ class MalformedProvider implements AiProvider {
       "MALFORMED_OUTPUT",
       "Workers AI returned output that did not match the required schema. Raw response: {\"mustHave\":[",
     );
-    failure.rawResponse = '{"mustHave":[{';
     throw failure;
   }
 }
@@ -246,14 +246,13 @@ describe("extractStructure retry", () => {
     );
   });
 
-  it("does not retry malformed output and preserves the full raw response", async () => {
+  it("does not expose malformed response content", async () => {
     const provider = new MalformedProvider();
 
     await expect(extractStructure(provider, "prompt")).rejects.toMatchObject({
       code: "MALFORMED_OUTPUT",
-      rawResponse: '{"mustHave":[{',
     });
-    expect(provider.calls).toBe(1);
+    expect(provider.calls).toBe(2);
   });
 
   it("throws when structure stays empty after retries", async () => {

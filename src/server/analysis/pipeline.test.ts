@@ -9,7 +9,6 @@ import type {
   GateConfigMap,
   ProfileFactRef,
 } from "./types";
-import { DEFAULT_CULTURE_PREFERENCES } from "./defaults";
 
 const profileFacts: ProfileFactRef[] = [
   {
@@ -92,7 +91,6 @@ describe("runAnalysis", () => {
         provider: new TwoPassFakeProvider(validStructure, validRequirements),
         profileFacts: professionalFacts,
         gateConfig,
-        culture: DEFAULT_CULTURE_PREFERENCES,
       },
     );
 
@@ -109,14 +107,13 @@ describe("runAnalysis", () => {
           provider: new TwoPassFakeProvider(validStructure, validRequirements),
           profileFacts,
           gateConfig,
-          culture: DEFAULT_CULTURE_PREFERENCES,
         },
       ),
     ).rejects.toThrow();
   });
 
-  it("drops requirements with invalid line numbers", async () => {
-    const result = await runAnalysis(
+  it("rejects requirements with invalid line numbers", async () => {
+    await expect(runAnalysis(
       { adText: "Software Developer\nRequired: Java" },
       {
         provider: new TwoPassFakeProvider(
@@ -125,10 +122,10 @@ describe("runAnalysis", () => {
         ),
         profileFacts,
         gateConfig,
-        culture: DEFAULT_CULTURE_PREFERENCES,
       },
+    )).rejects.toThrow(
+      "Workers AI referenced a missing or blank advertisement line.",
     );
-    expect(result.extracted.mustHave).toHaveLength(0);
   });
 
   it("rejects when extraction fails after retries", async () => {
@@ -144,7 +141,6 @@ describe("runAnalysis", () => {
           provider: new AlwaysFailingProvider(),
           profileFacts,
           gateConfig,
-          culture: DEFAULT_CULTURE_PREFERENCES,
         },
       ),
     ).rejects.toBeInstanceOf(ProviderFailure);
@@ -166,7 +162,6 @@ describe("runAnalysis", () => {
         ),
         profileFacts,
         gateConfig,
-        culture: DEFAULT_CULTURE_PREFERENCES,
       },
     );
     expect(result.verdict).toBeDefined();

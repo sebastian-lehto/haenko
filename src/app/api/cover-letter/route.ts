@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 
 import {
   createWorkersAiProvider,
@@ -9,8 +8,7 @@ import { D1NeuronQuota } from "../../../server/quota/d1-quota";
 import { D1ProfileFacts } from "../../../server/profile/d1-profile-facts";
 import { generateLetter } from "../../../server/letter/letter";
 import { requireOwner } from "../../../server/auth/require-owner";
-import type { CoverLetterInput } from "../../../server/letter/letter";
-import type { AnalysisResult } from "../../../server/analysis/types";
+import { coverLetterInputSchema } from "../../../server/letter/letter";
 
 interface D1Statement {
   bind(...values: unknown[]): D1Statement;
@@ -41,13 +39,7 @@ export async function POST(request: Request) {
     throw error;
   }
 
-  const parsed = z
-    .object({
-      analysis: z.custom<AnalysisResult>(),
-      motivation: z.string().max(1_000).optional(),
-      language: z.enum(["fi", "en", "ask"]).optional(),
-    })
-    .safeParse(body);
+  const parsed = coverLetterInputSchema.safeParse(body);
 
   if (!parsed.success) {
     return NextResponse.json(

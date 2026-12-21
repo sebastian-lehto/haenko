@@ -91,7 +91,7 @@ describe("Workers AI provider", () => {
     });
   });
 
-  it("does not reserve quota for malformed output", async () => {
+  it("reserves quota before a malformed response", async () => {
     const ai = new FakeWorkersAiBinding(async () => ({
       response: JSON.stringify({ value: "ok", extra: true }),
     }));
@@ -103,7 +103,7 @@ describe("Workers AI provider", () => {
     ).rejects.toMatchObject<Partial<ProviderFailure>>({
       code: "MALFORMED_OUTPUT",
     });
-    expect(quota.reservations).toHaveLength(0);
+    expect(quota.reservations).toEqual([305]);
   });
 
   it("accepts a structured response object", async () => {
@@ -154,7 +154,7 @@ describe("Workers AI provider", () => {
     });
   });
 
-  it("fails visibly after calling the provider when quota is exhausted", async () => {
+  it("does not call the provider when quota is exhausted", async () => {
     const ai = new FakeWorkersAiBinding(async () => ({
       response: JSON.stringify({ value: "unused" }),
     }));
@@ -165,6 +165,6 @@ describe("Workers AI provider", () => {
     ).rejects.toMatchObject<Partial<ProviderFailure>>({
       code: "QUOTA_EXCEEDED",
     });
-    expect(ai.calls).toHaveLength(1);
+    expect(ai.calls).toHaveLength(0);
   });
 });

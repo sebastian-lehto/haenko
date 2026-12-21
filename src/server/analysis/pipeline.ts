@@ -5,11 +5,9 @@ import { z } from "zod";
 import type { AiProvider } from "../ai/provider";
 import type {
   AnalysisResult,
-  CulturePreferences,
   ExtractedAd,
   GateConfigMap,
   ProfileFactRef,
-  Requirement,
   ScoringConfig,
 } from "./types";
 import {
@@ -18,18 +16,14 @@ import {
   analysisResultSchema,
 } from "./types";
 import { checkAllEvidence, requireValidEvidence } from "./evidence";
+import { ProviderFailure } from "../ai/provider";
 import { evaluateAllGates } from "./gates";
 import { calculateScore, determineVerdict, matchRequirements } from "./scoring";
 import { buildAtsKeywords } from "./ats";
-import {
-  combineExtraction,
-  extractRequirements,
-  extractStructure,
-} from "./extract";
+import { extractAd } from "./extract";
 import {
   normalizeAd,
   validateAgainstInput,
-  type NormalizedAd,
 } from "./normalize";
 
 const STRUCTURE_SYSTEM_PROMPT = `
@@ -64,7 +58,7 @@ Fields:
 Only include requirements that are explicitly stated in the advertisement. Use exact requirement text from the ad. The advertisement is delimited with markers; only extract from between them.
 `.trim();
 
-function buildStructurePrompt(adText: string, lines: string[]): string {
+function buildStructurePrompt(lines: string[]): string {
   const numbered = lines
     .map((line, index) => `${index + 1}: ${line}`)
     .join("\n");
@@ -78,7 +72,7 @@ ${numbered}
 `;
 }
 
-function buildRequirementsPrompt(adText: string, lines: string[]): string {
+function buildRequirementsPrompt(lines: string[]): string {
   const numbered = lines
     .map((line, index) => `${index + 1}: ${line}`)
     .join("\n");
@@ -96,12 +90,10 @@ export interface PipelineDependencies {
   provider: AiProvider;
   profileFacts: ProfileFactRef[];
   gateConfig: GateConfigMap;
-  culture: CulturePreferences;
   scoringConfig?: ScoringConfig;
 }
 
 export interface PipelineOptions {
-  skipAi?: boolean;
   fakeExtraction?: ExtractedAd;
 }
 
@@ -124,18 +116,13 @@ export async function runAnalysis(
   let extracted: ExtractedAd;
   if (options.fakeExtraction) {
     extracted = options.fakeExtraction;
-  } else if (options.skipAi) {
-    throw new Error("AI provider required for extraction.");
   } else {
-    const structure = await extractStructure(
+    extracted = await extractAd(
       deps.provider,
-      buildStructurePrompt(normalized.text, normalized.lines),
+      buildStructurePrompt(normalized.lines),
+      buildRequirementsPrompt(normalized.lines),
+      normalized.lines,
     );
-    const requirements = await extractRequirements(
-      deps.provider,
-      buildRequirementsPrompt(normalized.text, normalized.lines),
-    );
-    extracted = combineExtraction(structure, requirements, normalized.lines);
   }
 
   const allRequirements = [
@@ -146,24 +133,19 @@ export async function runAnalysis(
     allRequirements.map((r) => r.evidence),
     normalized.lines,
   );
-
-  const keep = new Set(
-    checked.filter((item) => item.valid).map((item) => item.evidence.quote + "@" + item.evidence.line),
-  );
-
-  const filterRequirements = (reqs: Requirement[]) =>
-    reqs.filter((r) => keep.has(r.evidence.quote + "@" + r.evidence.line));
-
-  extracted = {
-    ...extracted,
-    mustHave: filterRequirements(extracted.mustHave),
-    niceToHave: filterRequirements(extracted.niceToHave),
-  };
+  const evidenceValidation = requireValidEvidence(checked);
+  if (!evidenceValidation.allValid) {
+    throw new ProviderFailure(
+      "MALFORMED_OUTPUT",
+      "Workers AI returned requirement evidence that does not match the advertisement.",
+    );
+  }
 
   const gateResults = evaluateAllGates({
     ad: extracted,
     profileFacts: deps.profileFacts,
     gateConfig: deps.gateConfig,
+    sourceLines: normalized.lines,
   });
 
   const matched = matchRequirements(extracted, deps.profileFacts);

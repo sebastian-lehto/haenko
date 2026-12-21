@@ -1,4 +1,4 @@
-import type { CulturePreferences, GateConfig, GateConfigMap } from "./types";
+import type { CulturePreferences, GateConfigMap } from "./types";
 
 export const DEFAULT_GATE_CONFIG: GateConfigMap = {
   location: { enabled: true, mode: "warning", values: {} },

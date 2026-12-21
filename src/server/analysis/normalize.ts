@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { analysisInputSchema, ANALYSIS_INPUT_MAX_CHARS } from "./types";
+import { analysisInputSchema } from "./types";
 
 const EMAIL_REGEX = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const PHONE_REGEX = /\+?\d[\d\s().-]{6,}\d/g;

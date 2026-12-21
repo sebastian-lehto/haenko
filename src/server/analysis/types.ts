@@ -75,9 +75,19 @@ export type GateMode = z.infer<typeof gateModeSchema>;
 export const gateConfigSchema = z.object({
   enabled: z.boolean(),
   mode: gateModeSchema,
-  values: z.record(z.string(), z.unknown()).default({}),
+  values: z.object({
+    targetCities: z.array(z.string().min(1).max(100)).max(20).optional(),
+  }).strict().default({}),
 });
 export type GateConfig = z.infer<typeof gateConfigSchema>;
+
+export const gateConfigMapSchema = z.object({
+  location: gateConfigSchema,
+  seniority: gateConfigSchema,
+  roleType: gateConfigSchema,
+  professionalExperience: gateConfigSchema,
+  language: gateConfigSchema,
+}).strict();
 
 export const gateResultSchema = z.object({
   type: gateTypeSchema,
@@ -94,7 +104,6 @@ export const matchCreditSchema = z.enum([
   "partial",
   "project",
   "missing",
-  "unknown",
 ]);
 export type MatchCredit = z.infer<typeof matchCreditSchema>;
 
@@ -162,6 +171,17 @@ export interface CulturePreferences {
   clearCommunication: boolean;
   weights: Record<string, number>;
 }
+
+export const culturePreferencesSchema = z.object({
+  smallTeam: z.boolean(),
+  meaningfulImpact: z.boolean(),
+  responsibilityOwnership: z.boolean(),
+  productionMaintenance: z.boolean(),
+  collaboration: z.boolean(),
+  autonomy: z.boolean(),
+  clearCommunication: z.boolean(),
+  weights: z.record(z.string(), z.number().min(0).max(3)),
+}).strict();
 
 export interface GateConfigMap {
   location: GateConfig;

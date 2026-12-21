@@ -52,7 +52,6 @@ export default function AnalyzePage() {
   const [adText, setAdText] = useState("");
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [debugInfo, setDebugInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
 
@@ -104,7 +103,6 @@ export default function AnalyzePage() {
       const payload = (await response.json()) as {
         result?: AnalysisResult;
         error?: string;
-        rawResponse?: string;
         version?: string;
       };
 
@@ -113,21 +111,14 @@ export default function AnalyzePage() {
       }
 
       if (!response.ok) {
-        const rawResponse = payload.rawResponse;
-        const headline =
-          rawResponse &&
-          payload.error?.split(" Raw response: ")[0]?.trim();
-        setError(headline || payload.error || "Analysis failed.");
-        setDebugInfo(rawResponse ?? payload.error ?? "Analysis failed.");
+        setError(payload.error || "Analysis failed.");
         return;
       }
 
       setError(null);
-      setDebugInfo(null);
       setResult(payload.result ?? null);
     } catch {
       setError("Analysis failed. Please try again.");
-      setDebugInfo("Analysis failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -219,13 +210,6 @@ export default function AnalyzePage() {
         <div className="rounded bg-red-50 p-3 text-red-700 text-sm" role="alert">
           {error}
         </div>
-      )}
-
-      {debugInfo && (
-        <details className="border bg-amber-50 p-3 text-amber-800 text-sm" role="alert">
-          <summary className="font-medium cursor-pointer">Debug info (raw Workers AI output)</summary>
-          <pre className="mt-2 text-xs overflow-x-auto whitespace-pre-wrap font-mono">{debugInfo}</pre>
-        </details>
       )}
 
       {result && (

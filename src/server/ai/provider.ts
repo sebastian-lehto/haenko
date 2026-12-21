@@ -18,7 +18,6 @@ export type ProviderFailureCode = (typeof PROVIDER_FAILURE_CODES)[number];
 
 export class ProviderFailure extends Error {
   readonly code: ProviderFailureCode;
-  rawResponse?: string;
 
   constructor(
     code: ProviderFailureCode,

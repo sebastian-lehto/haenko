@@ -1,16 +1,14 @@
 import { NextResponse } from "next/server";
 
-import { AiProvider, ProviderFailure } from "../../../server/ai/provider";
+import { AiProvider } from "../../../server/ai/provider";
 import {
   createWorkersAiProvider,
   type WorkersAiBinding,
 } from "../../../server/ai/workers-ai-provider";
 import { D1NeuronQuota } from "../../../server/quota/d1-quota";
 import { D1ProfileFacts } from "../../../server/profile/d1-profile-facts";
-import { D1Preferences } from "../../../server/preferences/d1-preferences";
 import { D1EligibilityGates } from "../../../server/gates/d1-eligibility-gates";
 import { runAnalysis } from "../../../server/analysis/pipeline";
-import { DEFAULT_CULTURE_PREFERENCES } from "../../../server/analysis/defaults";
 import { requireOwner } from "../../../server/auth/require-owner";
 import type { AnalysisResult, ProfileFactRef } from "../../../server/analysis/types";
 
@@ -32,16 +30,12 @@ async function buildDependencies(
   provider: AiProvider;
   profileFacts: ProfileFactRef[];
   gateConfig: Awaited<ReturnType<D1EligibilityGates["get"]>>;
-  culture: typeof DEFAULT_CULTURE_PREFERENCES;
 }> {
   const database = env.DB as D1Database;
   const ai = env.AI as unknown;
 
   const profileRepository = new D1ProfileFacts(database);
   const facts = await profileRepository.list(userId);
-
-  const preferencesRepository = new D1Preferences(database);
-  const preferences = await preferencesRepository.seedIfEmpty(userId);
 
   const gatesRepository = new D1EligibilityGates(database);
   const gateConfig = await gatesRepository.seedIfEmpty(userId);
@@ -53,7 +47,6 @@ async function buildDependencies(
     provider,
     profileFacts: facts,
     gateConfig,
-    culture: preferences,
   };
 }
 
@@ -85,8 +78,6 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: error.message,
-          rawResponse:
-            error instanceof ProviderFailure ? error.rawResponse : undefined,
           version: env.VERSION,
         },
         { status: 400 },

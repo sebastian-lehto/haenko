@@ -14,28 +14,28 @@ import {
 
 // Pass 1: structure extraction (no requirements, tiny output)
 export const structureRequestSchema = z.object({
-  employer: z.string().max(200).nullable().optional(),
-  title: z.string().max(200).nullable().optional(),
-  location: z.string().max(200).nullable().optional(),
-  arrangement: z.string().max(30).optional(),
-  seniority: z.string().max(30).optional(),
-  roleType: z.string().max(30).optional(),
-  technologies: z.array(z.string().max(100)).max(50).optional(),
-  languages: z.array(z.string().max(100)).max(20).optional(),
-  applicationLanguage: z.string().max(30).optional(),
-  redFlags: z.array(z.string().max(200)).max(20).optional(),
-}).passthrough();
+  employer: z.string().max(200).nullable(),
+  title: z.string().max(200).nullable(),
+  location: z.string().max(200).nullable(),
+  arrangement: z.string().max(30),
+  seniority: z.string().max(30),
+  roleType: z.string().max(30),
+  technologies: z.array(z.string().max(100)).max(50),
+  languages: z.array(z.string().max(100)).max(20),
+  applicationLanguage: z.string().max(30),
+  redFlags: z.array(z.string().max(200)).max(20),
+}).strict();
 
 // Pass 2: requirement line schema (text + line number, no quote — quote added server-side)
 const requirementLineSchema = z.object({
   text: z.string().min(1).max(500),
   line: z.number().int().positive(),
-}).passthrough();
+}).strict();
 
 export const requirementsRequestSchema = z.object({
-  mustHave: z.array(requirementLineSchema).max(50).optional(),
-  niceToHave: z.array(requirementLineSchema).max(50).optional(),
-}).passthrough();
+  mustHave: z.array(requirementLineSchema).max(50),
+  niceToHave: z.array(requirementLineSchema).max(50),
+}).strict();
 
 export interface StructureExtraction {
   employer: string | null;
@@ -205,8 +205,7 @@ async function generateJsonWithRetry(
   emptyCheck: (value: unknown) => boolean,
   emptyFeedbackSuffix: string,
 ): Promise<unknown> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt <= 2; attempt++) {
+  for (let attempt = 0; attempt <= 1; attempt++) {
     try {
       const raw = await provider.generateJson<unknown>({
         prompt,
@@ -221,26 +220,24 @@ async function generateJsonWithRetry(
       }
       return raw;
     } catch (cause) {
-      lastError = cause;
-      if (
-        !(cause instanceof ProviderFailure) ||
-        cause.message !== EMPTY_EXTRACTION_MESSAGE
-      ) {
+      const retryable =
+        cause instanceof ProviderFailure &&
+        (cause.message === EMPTY_EXTRACTION_MESSAGE ||
+          cause.code === "MALFORMED_OUTPUT");
+      if (!retryable || attempt === 1) {
         throw cause;
       }
-      prompt = `${prompt}${emptyFeedbackSuffix}`;
+      const feedback = cause.message === EMPTY_EXTRACTION_MESSAGE
+        ? emptyFeedbackSuffix
+        : "The previous response did not match the requested JSON schema. Return a complete object that follows the schema exactly.";
+      prompt = `${prompt}\n${feedback}`;
     }
   }
 
-  const failure = new ProviderFailure(
+  throw new ProviderFailure(
     "MALFORMED_OUTPUT",
-    `Workers AI could not extract valid output after retries. Last error code: ${lastError instanceof ProviderFailure ? lastError.code : "unknown"}, message: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
-    { cause: lastError },
+    "Workers AI could not extract valid output after one retry.",
   );
-  if (lastError instanceof ProviderFailure && lastError.rawResponse !== undefined) {
-    failure.rawResponse = lastError.rawResponse;
-  }
-  throw failure;
 }
 
 export async function extractStructure(
@@ -279,13 +276,24 @@ export function combineExtraction(
   const toRequirement = (
     item: RequirementLine,
     category: Requirement["category"],
-  ): Requirement | null => {
+  ): Requirement => {
     const lineText = lines[item.line - 1];
-    if (!lineText) return null;
+    if (lineText === undefined || lineText.trim().length === 0) {
+      throw new ProviderFailure(
+        "MALFORMED_OUTPUT",
+        "Workers AI referenced a missing or blank advertisement line.",
+      );
+    }
 
-    const quote = lineText.trim();
+    const quote = lineText.trim().slice(0, 500);
     const evidenceResult = evidenceSchema.safeParse({ line: item.line, quote });
-    if (!evidenceResult.success) return null;
+    if (!evidenceResult.success) {
+      throw new ProviderFailure(
+        "MALFORMED_OUTPUT",
+        "Workers AI returned an invalid evidence line reference.",
+        { cause: evidenceResult.error },
+      );
+    }
 
     return {
       text: item.text,
@@ -294,13 +302,13 @@ export function combineExtraction(
     };
   };
 
-  const mustHave = requirements.mustHave
-    .map((item) => toRequirement(item, "must-have"))
-    .filter((r): r is Requirement => r !== null);
+  const mustHave = requirements.mustHave.map((item) =>
+    toRequirement(item, "must-have"),
+  );
 
-  const niceToHave = requirements.niceToHave
-    .map((item) => toRequirement(item, "nice-to-have"))
-    .filter((r): r is Requirement => r !== null);
+  const niceToHave = requirements.niceToHave.map((item) =>
+    toRequirement(item, "nice-to-have"),
+  );
 
   return {
     employer: structure.employer,

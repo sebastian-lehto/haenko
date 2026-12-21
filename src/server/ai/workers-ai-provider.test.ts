@@ -50,6 +50,19 @@ class FakeQuota implements NeuronQuotaStore {
   }
 }
 
+class CountingQuota implements NeuronQuotaStore {
+  readonly reservations: number[] = [];
+
+  async reserveNeurons(_day: string, neurons: number): Promise<number | null> {
+    this.reservations.push(neurons);
+    return neurons;
+  }
+
+  async getUsage(): Promise<number> {
+    return this.reservations.reduce((total, neurons) => total + neurons, 0);
+  }
+}
+
 describe("Workers AI provider", () => {
   it("returns schema-validated JSON through the allowlisted model", async () => {
     const ai = new FakeWorkersAiBinding(async () => ({
@@ -76,6 +89,21 @@ describe("Workers AI provider", () => {
     ).rejects.toMatchObject<Partial<ProviderFailure>>({
       code: "MALFORMED_OUTPUT",
     });
+  });
+
+  it("does not reserve quota for malformed output", async () => {
+    const ai = new FakeWorkersAiBinding(async () => ({
+      response: JSON.stringify({ value: "ok", extra: true }),
+    }));
+    const quota = new CountingQuota();
+    const provider = createWorkersAiProvider(ai, quota);
+
+    await expect(
+      provider.generateJson({ prompt: "test", schema: outputSchema }),
+    ).rejects.toMatchObject<Partial<ProviderFailure>>({
+      code: "MALFORMED_OUTPUT",
+    });
+    expect(quota.reservations).toHaveLength(0);
   });
 
   it("accepts a structured response object", async () => {

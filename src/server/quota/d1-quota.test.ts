@@ -58,7 +58,7 @@ describe("D1 Neuron quota", () => {
     }
   });
 
-  it("atomically prevents concurrent requests from exceeding 8,000 Neurons", async () => {
+  it("atomically prevents concurrent requests from exceeding 10,000 Neurons", async () => {
     const database = await miniflare.getD1Database("DB");
     const quota = new D1NeuronQuota(database);
     const day = "2026-12-19";
@@ -68,11 +68,11 @@ describe("D1 Neuron quota", () => {
     );
 
     expect(reservations.filter((reservation) => reservation !== null)).toHaveLength(
-      8,
+      10,
     );
     expect(reservations.filter((reservation) => reservation === null)).toHaveLength(
-      2,
+      0,
     );
-    await expect(quota.getUsage(day)).resolves.toBe(8_000);
+    await expect(quota.getUsage(day)).resolves.toBe(10_000);
   });
 });

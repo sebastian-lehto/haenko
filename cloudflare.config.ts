@@ -1,5 +1,7 @@
 import { bindings, defineConfig, defineWorker } from "cf/config";
 
+const DEPLOY_VERSION = new Date().toISOString();
+
 export default defineConfig({
   worker: defineWorker({
     name: "haenko",
@@ -25,7 +27,7 @@ export default defineConfig({
       BETTER_AUTH_URL: bindings.text(
         "https://haenko.sebastian-lehto.workers.dev",
       ),
-      VERSION: bindings.text("dev"),
+      VERSION: bindings.text(DEPLOY_VERSION),
     },
   }),
 });

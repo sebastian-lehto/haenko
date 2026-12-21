@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-export const DAILY_NEURON_LIMIT = 8_000;
+export const DAILY_NEURON_LIMIT = 10_000;
 
 const daySchema = z
   .string()

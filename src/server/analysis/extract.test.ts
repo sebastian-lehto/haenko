@@ -9,7 +9,8 @@ import {
   isEmptyStructure,
   normalizeRequirements,
   normalizeStructure,
-  type RequirementLine,
+  requirementsRequestSchema,
+  structureRequestSchema,
   type StructureExtraction,
 } from "./extract";
 import type { AiProvider, AiProviderRequest } from "../ai/provider";
@@ -40,6 +41,27 @@ describe("normalizeStructure", () => {
     const result = normalizeStructure("not an object");
     expect(result.title).toBeNull();
     expect(result.technologies).toEqual([]);
+  });
+});
+
+describe("model output schemas", () => {
+  it("accepts omitted optional structure fields and strips extras", () => {
+    expect(
+      structureRequestSchema.parse({ title: "Developer", employer: null, extra: "ignored" }),
+    ).toEqual({ title: "Developer", employer: null });
+    expect(normalizeStructure({ title: "Developer" }).arrangement).toBe("unclear");
+  });
+
+  it("accepts an omitted empty requirement category and strips item extras", () => {
+    expect(
+      requirementsRequestSchema.parse({
+        mustHave: [{ text: "React", line: 2, confidence: 0.9 }],
+      }),
+    ).toEqual({ mustHave: [{ text: "React", line: 2 }] });
+    expect(normalizeRequirements({ mustHave: [{ text: "React", line: 2 }] })).toEqual({
+      mustHave: [{ text: "React", line: 2 }],
+      niceToHave: [],
+    });
   });
 });
 
@@ -246,13 +268,13 @@ describe("extractStructure retry", () => {
     );
   });
 
-  it("does not expose malformed response content", async () => {
+  it("does not retry malformed output", async () => {
     const provider = new MalformedProvider();
 
     await expect(extractStructure(provider, "prompt")).rejects.toMatchObject({
       code: "MALFORMED_OUTPUT",
     });
-    expect(provider.calls).toBe(2);
+    expect(provider.calls).toBe(1);
   });
 
   it("throws when structure stays empty after retries", async () => {

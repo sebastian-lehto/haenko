@@ -69,7 +69,9 @@ export async function POST(request: Request) {
   const profileFacts = await profileRepository.list(session.user.id);
 
   const quota = new D1NeuronQuota(database);
-  const provider = createWorkersAiProvider(ai as WorkersAiBinding, quota);
+  const provider = createWorkersAiProvider(ai as WorkersAiBinding, quota, {
+    correlationId: request.headers.get("cf-ray") ?? crypto.randomUUID(),
+  });
 
   let result;
   try {

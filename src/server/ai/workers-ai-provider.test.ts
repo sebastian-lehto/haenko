@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import type { NeuronQuotaStore } from "../quota/d1-quota";
@@ -115,6 +115,59 @@ describe("Workers AI provider", () => {
     await expect(
       provider.generateJson({ prompt: "test", schema: outputSchema }),
     ).resolves.toEqual({ value: "ok" });
+  });
+
+  it("accepts response envelope metadata from Workers AI", async () => {
+    const ai = new FakeWorkersAiBinding(async () => ({
+      response: { value: "ok" },
+      usage: { prompt_tokens: 10, completion_tokens: 2 },
+    }));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+
+    await expect(
+      provider.generateJson({ prompt: "test", schema: outputSchema }),
+    ).resolves.toEqual({ value: "ok" });
+  });
+
+  it.each([
+    {
+      name: "unknown response envelope",
+      response: { responseText: "private ad text" },
+      stage: "response_envelope",
+    },
+    {
+      name: "invalid JSON text",
+      response: { response: '{"value":' },
+      stage: "json_parse",
+    },
+    {
+      name: "schema mismatch",
+      response: { response: { value: "private ad text", extra: "private" } },
+      stage: "output_schema",
+    },
+  ])("logs a safe diagnostic for $name", async ({ response, stage }) => {
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const ai = new FakeWorkersAiBinding(async () => response);
+      const provider = createWorkersAiProvider(ai, new FakeQuota(305), {
+        correlationId: "test-ray-id",
+      });
+
+      await expect(
+        provider.generateJson({
+          prompt: "private ad text",
+          schema: outputSchema,
+          operation: "job_ad_structure",
+        }),
+      ).rejects.toMatchObject({ stage });
+
+      const serializedLogs = JSON.stringify(warning.mock.calls);
+      expect(serializedLogs).toContain(stage);
+      expect(serializedLogs).toContain("test-ray-id");
+      expect(serializedLogs).not.toContain("private ad text");
+    } finally {
+      warning.mockRestore();
+    }
   });
 
   it("accepts an OpenAI-compatible response envelope", async () => {

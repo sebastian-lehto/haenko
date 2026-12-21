@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Verdict = "apply" | "maybe" | "skip";
 
@@ -74,6 +74,19 @@ export default function AnalyzePage() {
   const [letterLanguage, setLetterLanguage] = useState<"fi" | "en" | "ask">("ask");
 
   const maxChars = 30_000;
+
+  useEffect(() => {
+    fetch("/api/health")
+      .then((response) => response.json() as Promise<{ version?: string }>)
+      .then((payload) => {
+        if (payload.version) {
+          setVersion(payload.version);
+        }
+      })
+      .catch(() => {
+        // Version is non-critical; ignore failures on load.
+      });
+  }, []);
 
   const handleSubmit = useCallback(async (event: React.FormEvent) => {
     event.preventDefault();

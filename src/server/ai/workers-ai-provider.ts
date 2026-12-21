@@ -206,6 +206,9 @@ export function createWorkersAiProvider(
 
       const parsedResponse = workersAiResponseSchema.safeParse(rawResponse);
       if (!parsedResponse.success) {
+        console.log(
+          `[haenko:ai] Workers AI response format mismatch. Raw response: ${JSON.stringify(rawResponse)}. Schema errors: ${JSON.stringify(parsedResponse.error.issues)}`,
+        );
         throw malformedOutput(parsedResponse.error, rawResponse);
       }
 
@@ -228,7 +231,10 @@ export function createWorkersAiProvider(
 
       const parsedJson = schema.safeParse(json);
       if (!parsedJson.success) {
-        throw malformedOutput(parsedJson.error);
+        console.log(
+          `[haenko:ai] Workers AI schema mismatch. Prompt: ${JSON.stringify(prompt).slice(0, 500)}. Raw response: ${JSON.stringify(rawResponse)}. Parsed JSON: ${JSON.stringify(json)}. Schema errors: ${JSON.stringify(parsedJson.error.issues)}`,
+        );
+        throw malformedOutput(parsedJson.error, json);
       }
 
       return parsedJson.data;

@@ -82,10 +82,16 @@ export async function POST(request: Request) {
     result = await runAnalysis(body, deps, {});
   } catch (error) {
     if (error instanceof Error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json(
+        { error: error.message, version: env.VERSION },
+        { status: 400 },
+      );
     }
-    return NextResponse.json({ error: "Analysis failed." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Analysis failed.", version: env.VERSION },
+      { status: 400 },
+    );
   }
 
-  return NextResponse.json({ result });
+  return NextResponse.json({ result, version: env.VERSION });
 }

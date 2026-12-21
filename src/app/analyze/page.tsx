@@ -52,7 +52,9 @@ export default function AnalyzePage() {
   const [adText, setAdText] = useState("");
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [debugInfo, setDebugInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [version, setVersion] = useState<string | null>(null);
 
   const [letterResult, setLetterResult] = useState<{
     letter: string;
@@ -86,16 +88,28 @@ export default function AnalyzePage() {
         body: JSON.stringify({ adText }),
       });
 
+      const payload = (await response.json()) as {
+        result?: AnalysisResult;
+        error?: string;
+        version?: string;
+      };
+
+      if (payload.version) {
+        setVersion(payload.version);
+      }
+
       if (!response.ok) {
-        const payload = (await response.json()) as { error?: string };
         setError(payload.error ?? "Analysis failed.");
+        setDebugInfo(payload.error ?? "Analysis failed.");
         return;
       }
 
-      const payload = (await response.json()) as { result: AnalysisResult };
-      setResult(payload.result);
+      setError(null);
+      setDebugInfo(null);
+      setResult(payload.result ?? null);
     } catch {
       setError("Analysis failed. Please try again.");
+      setDebugInfo("Analysis failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -149,6 +163,11 @@ export default function AnalyzePage() {
   return (
     <main className="max-w-3xl mx-auto p-4 space-y-6">
       <h1 className="text-2xl font-semibold">Evaluate job advertisement</h1>
+      {version && (
+        <p className="text-xs text-muted-foreground">
+          Deployment version: {version}
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">
         Paste a job advertisement you copied from an external site. The text is
         not stored permanently.
@@ -184,6 +203,13 @@ export default function AnalyzePage() {
         </div>
       )}
 
+      {debugInfo && (
+        <details className="border bg-amber-50 p-3 text-amber-800 text-sm" role="alert">
+          <summary className="font-medium cursor-pointer">Debug info (raw Workers AI output)</summary>
+          <pre className="mt-2 text-xs overflow-x-auto whitespace-pre-wrap font-mono">{debugInfo}</pre>
+        </details>
+      )}
+
       {result && (
         <section className="space-y-4">
           <h2 className="text-xl font-semibold">Result</h2>
@@ -198,6 +224,12 @@ export default function AnalyzePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                Employer
+              </p>
+              <p>{result.extracted.employer ?? "—"}</p>
+            </div>
             <div>
               <p className="text-xs font-medium text-muted-foreground">
                 Title
@@ -222,6 +254,48 @@ export default function AnalyzePage() {
               </p>
               <p>{result.extracted.seniority}</p>
             </div>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                Role type
+              </p>
+              <p>{result.extracted.roleType}</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                Application language
+              </p>
+              <p>{result.extracted.applicationLanguage}</p>
+            </div>
+            <div className="md:col-span-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                Technologies
+              </p>
+              <p className="text-sm">
+                {result.extracted.technologies.length > 0
+                  ? result.extracted.technologies.join(", ")
+                  : "—"}
+              </p>
+            </div>
+            <div className="md:col-span-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                Languages
+              </p>
+              <p className="text-sm">
+                {result.extracted.languages.length > 0
+                  ? result.extracted.languages.join(", ")
+                  : "—"}
+              </p>
+            </div>
+            <div className="md:col-span-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                Red flags
+              </p>
+              <p className="text-sm">
+                {result.extracted.redFlags.length > 0
+                  ? result.extracted.redFlags.join(", ")
+                  : "—"}
+              </p>
+            </div>
           </div>
 
           <details className="border rounded p-3">
@@ -237,6 +311,42 @@ export default function AnalyzePage() {
                 </li>
               ))}
             </ul>
+          </details>
+
+          <details className="border rounded p-3">
+            <summary className="font-medium">All extracted requirements</summary>
+            <div className="mt-2 space-y-2 text-sm">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">
+                  Must have
+                </p>
+                <ul className="space-y-1">
+                  {result.extracted.mustHave.map((req, index) => (
+                    <li key={index} className="text-xs">
+                      {req.text} <span className="text-muted-foreground">(line {req.evidence.line}: &quot;{req.evidence.quote}&quot;)</span>
+                    </li>
+                  ))}
+                  {result.extracted.mustHave.length === 0 && (
+                    <p className="text-xs text-muted-foreground">None</p>
+                  )}
+                </ul>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">
+                  Nice to have
+                </p>
+                <ul className="space-y-1">
+                  {result.extracted.niceToHave.map((req, index) => (
+                    <li key={index} className="text-xs">
+                      {req.text} <span className="text-muted-foreground">(line {req.evidence.line}: &quot;{req.evidence.quote}&quot;)</span>
+                    </li>
+                  ))}
+                  {result.extracted.niceToHave.length === 0 && (
+                    <p className="text-xs text-muted-foreground">None</p>
+                  )}
+                </ul>
+              </div>
+            </div>
           </details>
 
           <details className="border rounded p-3">

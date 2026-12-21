@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { D1Preferences } from "../../../server/preferences/d1-preferences";
 import { requireOwner } from "../../../server/auth/require-owner";
-import type { CulturePreferences } from "../../../server/analysis/types";
+import { culturePreferencesSchema } from "../../../server/analysis/types";
 
 export async function GET(request: Request) {
   const { env } = await import("cloudflare:workers");
@@ -36,7 +36,14 @@ export async function PUT(request: Request) {
     throw error;
   }
 
-  const patch = body as Partial<CulturePreferences>;
+  const parsed = culturePreferencesSchema.partial().safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid preferences", issues: parsed.error.issues },
+      { status: 400 },
+    );
+  }
+  const patch = parsed.data;
   const repository = new D1Preferences(env.DB);
   const current = await repository.get(session.user.id);
 

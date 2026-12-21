@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { D1EligibilityGates } from "../../../server/gates/d1-eligibility-gates";
 import { requireOwner } from "../../../server/auth/require-owner";
-import type { GateConfigMap } from "../../../server/analysis/types";
+import { gateConfigMapSchema } from "../../../server/analysis/types";
 
 export async function GET(request: Request) {
   const { env } = await import("cloudflare:workers");
@@ -36,7 +36,14 @@ export async function PUT(request: Request) {
     throw error;
   }
 
-  const patch = body as Partial<GateConfigMap>;
+  const parsed = gateConfigMapSchema.partial().safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid gate configuration", issues: parsed.error.issues },
+      { status: 400 },
+    );
+  }
+  const patch = parsed.data;
   const repository = new D1EligibilityGates(env.DB);
   const current = await repository.get(session.user.id);
 

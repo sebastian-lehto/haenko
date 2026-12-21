@@ -4,10 +4,10 @@ import { GET } from "./route";
 
 describe("GET /api/health", () => {
   it("returns a content-free service status", async () => {
-    const response = GET();
+    const response = await GET();
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({
+    await expect(response.json()).resolves.toMatchObject({
       status: "ok",
       service: "haenko",
     });

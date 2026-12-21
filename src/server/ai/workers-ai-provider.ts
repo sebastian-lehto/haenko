@@ -3,7 +3,6 @@ import "server-only";
 import { z } from "zod";
 
 import type { NeuronQuotaStore } from "../quota/d1-quota";
-import { DAILY_NEURON_LIMIT } from "../quota/d1-quota";
 import {
   type AiProvider,
   type AiProviderRequest,
@@ -15,7 +14,7 @@ export const REQUEST_NEURON_RESERVATION = 305;
 
 const requestSchema = z
   .object({
-    prompt: z.string().min(1).max(30_000),
+    prompt: z.string().min(1).max(110_000),
     timeoutMs: z.number().int().positive().max(30_000).optional(),
   })
   .strict();
@@ -75,27 +74,19 @@ function parseJson(text: string, causeLabel: string): unknown {
   } catch (cause) {
     throw malformedOutput(
       new Error(`${causeLabel}: ${cause instanceof Error ? cause.message : String(cause)}`),
-      text,
     );
   }
 }
 
 function malformedOutput(
   cause?: unknown,
-  rawResponse?: unknown,
 ): ProviderFailure {
-  const preview =
-    rawResponse === undefined
-      ? ""
-      : ` Raw response preview: ${JSON.stringify(rawResponse)}`;
-  console.log(
-    `[haenko:ai] Workers AI malformed output. Cause: ${cause instanceof Error ? cause.message : String(cause)}${preview}`,
-  );
-  return new ProviderFailure(
+  const failure = new ProviderFailure(
     "MALFORMED_OUTPUT",
-    `Workers AI returned output that did not match the required schema.${preview}`,
+    "Workers AI returned output that did not match the required schema.",
     cause === undefined ? undefined : { cause },
   );
+  return failure;
 }
 
 export function createWorkersAiProvider(
@@ -126,6 +117,26 @@ export function createWorkersAiProvider(
       }
 
       const effectiveTimeoutMs = request.data.timeoutMs ?? timeoutMs;
+      let reserved: number | null;
+      try {
+        reserved = await quota.reserveNeurons(
+          utcDay(clock()),
+          REQUEST_NEURON_RESERVATION,
+        );
+      } catch (cause) {
+        throw new ProviderFailure(
+          "QUOTA_UNAVAILABLE",
+          "The application Neuron quota is unavailable.",
+          { cause },
+        );
+      }
+      if (reserved === null) {
+        throw new ProviderFailure(
+          "QUOTA_EXCEEDED",
+          "The application daily Neuron quota is exhausted.",
+        );
+      }
+
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -182,10 +193,7 @@ export function createWorkersAiProvider(
 
       const parsedResponse = workersAiResponseSchema.safeParse(rawResponse);
       if (!parsedResponse.success) {
-        console.log(
-          `[haenko:ai] Workers AI response format mismatch. Raw response: ${JSON.stringify(rawResponse)}. Schema errors: ${JSON.stringify(parsedResponse.error.issues)}`,
-        );
-        throw malformedOutput(parsedResponse.error, rawResponse);
+        throw malformedOutput(parsedResponse.error);
       }
 
       let json: unknown;
@@ -207,38 +215,7 @@ export function createWorkersAiProvider(
 
       const parsedJson = schema.safeParse(json);
       if (!parsedJson.success) {
-        console.log(
-          `[haenko:ai] Workers AI schema mismatch. Prompt: ${JSON.stringify(prompt).slice(0, 500)}. Raw response: ${JSON.stringify(rawResponse)}. Parsed JSON: ${JSON.stringify(json)}. Schema errors: ${JSON.stringify(parsedJson.error.issues)}`,
-        );
-        throw malformedOutput(parsedJson.error, json);
-      }
-
-      // Only consume D1 quota after a successful extraction, so the app's
-      // counter stays aligned with Cloudflare's dashboard (which only counts
-      // successful invocations). Failed schema-mismatched requests do not
-      // increment the internal quota.
-      let reserved: number | null;
-      try {
-        reserved = await quota.reserveNeurons(
-          utcDay(clock()),
-          REQUEST_NEURON_RESERVATION,
-        );
-      } catch (cause) {
-        throw new ProviderFailure(
-          "QUOTA_UNAVAILABLE",
-          "The application Neuron quota is unavailable.",
-          { cause },
-        );
-      }
-
-      if (reserved === null) {
-        console.log(
-          `[haenko:ai] QUOTA_EXCEEDED: daily Neuron limit (${DAILY_NEURON_LIMIT}) reached for ${utcDay(clock())}`,
-        );
-        throw new ProviderFailure(
-          "QUOTA_EXCEEDED",
-          "The application daily Neuron quota is exhausted.",
-        );
+        throw malformedOutput(parsedJson.error);
       }
 
       return parsedJson.data;

@@ -3,15 +3,12 @@ import "server-only";
 import { z } from "zod";
 
 import type { AiProvider } from "../ai/provider";
-import type {
-  AnalysisResult,
-  ExtractedAd,
-  ProfileFactRef,
-} from "../analysis/types";
+import type { ExtractedAd, ProfileFactRef } from "../analysis/types";
+import { analysisResultSchema } from "../analysis/types";
 import { normalizeText } from "../analysis/scoring";
 
 export const coverLetterInputSchema = z.object({
-  analysis: z.custom<AnalysisResult>(),
+  analysis: analysisResultSchema,
   motivation: z.string().max(1_000).optional(),
   language: z.enum(["fi", "en", "ask"]).optional(),
 });

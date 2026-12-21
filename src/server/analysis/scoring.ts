@@ -169,7 +169,6 @@ function creditRank(credit: MatchCredit): number {
     case "partial": return 3;
     case "project": return 2;
     case "missing": return 1;
-    case "unknown": return 0;
     default: return 0;
   }
 }
@@ -179,7 +178,7 @@ export function calculateCoverage(
   category: "must-have" | "nice-to-have",
 ): { coverage: number; assessable: number; credits: number } {
   const relevant = matched.filter((m) => m.requirement.category === category);
-  const assessable = relevant.filter((m) => m.credit !== "unknown").length;
+  const assessable = relevant.length;
   const credits = relevant.reduce(
     (sum, m) => sum + creditValue(m.credit),
     0,

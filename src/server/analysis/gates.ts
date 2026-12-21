@@ -8,38 +8,49 @@ import type {
   GateType,
   ProfileFactRef,
 } from "./types";
+import { normalizeText } from "./scoring";
 
-const TARGET_CITIES = ["Helsinki", "Espoo", "Vantaa"];
-
-function evidenceOrNull(line: number, quote: string): { line: number; quote: string } | null {
-  return quote.length > 0 ? { line, quote } : null;
-}
+const DEFAULT_TARGET_CITIES = ["Helsinki", "Espoo", "Vantaa"];
 
 export interface GateInputs {
   ad: ExtractedAd;
   profileFacts: ProfileFactRef[];
   gateConfig: GateConfigMap;
+  sourceLines?: string[];
 }
 
 export function evaluateAllGates(inputs: GateInputs): GateResult[] {
-  const { ad, profileFacts, gateConfig } = inputs;
+  const { ad, profileFacts, gateConfig, sourceLines = [] } = inputs;
 
   return [
-    evaluateLocationGate(ad, gateConfig.location),
-    evaluateSeniorityGate(ad, gateConfig.seniority),
-    evaluateRoleTypeGate(ad, gateConfig.roleType),
+    evaluateLocationGate(ad, gateConfig.location, sourceLines),
+    evaluateSeniorityGate(ad, gateConfig.seniority, sourceLines),
+    evaluateRoleTypeGate(ad, gateConfig.roleType, sourceLines),
     evaluateProfessionalExperienceGate(
       ad,
       profileFacts,
       gateConfig.professionalExperience,
     ),
-    evaluateLanguageGate(ad, profileFacts, gateConfig.language),
+    evaluateLanguageGate(ad, profileFacts, gateConfig.language, sourceLines),
   ];
+}
+
+function findEvidence(lines: string[], text: string | null): { line: number; quote: string } | null {
+  if (!text) return null;
+  const target = normalizeText(text);
+  const index = lines.findIndex((line) => normalizeText(line).includes(target));
+  if (index < 0) return null;
+  const source = lines[index] ?? "";
+  const exact = source.toLowerCase().indexOf(text.toLowerCase());
+  return exact >= 0
+    ? { line: index + 1, quote: source.slice(exact, exact + text.length) }
+    : null;
 }
 
 function evaluateLocationGate(
   ad: ExtractedAd,
   config: GateConfig,
+  lines: string[],
 ): GateResult {
   if (!config.enabled) {
     return gateResult("location", config, "none", null, "Location gate disabled.");
@@ -47,7 +58,11 @@ function evaluateLocationGate(
 
   const location = (ad.location ?? "").toLowerCase();
   const arrangement = ad.arrangement;
-  const targetHit = TARGET_CITIES.some((city) =>
+  const configuredCities = config.values.targetCities;
+  const targetCities = Array.isArray(configuredCities)
+    ? configuredCities.filter((city): city is string => typeof city === "string")
+    : DEFAULT_TARGET_CITIES;
+  const targetHit = targetCities.some((city) =>
     location.includes(city.toLowerCase()),
   );
   const remoteFinland =
@@ -67,7 +82,7 @@ function evaluateLocationGate(
       "location",
       config,
       "warning",
-      evidenceOrNull(1, ad.location ?? ""),
+      findEvidence(lines, ad.location),
       "Fully remote role; country not clearly Finland.",
     );
   }
@@ -77,7 +92,7 @@ function evaluateLocationGate(
       "location",
       config,
       "warning",
-      evidenceOrNull(1, ad.location ?? ""),
+      findEvidence(lines, ad.location),
       "Target city but work arrangement unclear.",
     );
   }
@@ -86,8 +101,8 @@ function evaluateLocationGate(
     return gateResult(
       "location",
       config,
-      "hardReject",
-      evidenceOrNull(1, ad.location ?? ""),
+      config.mode === "hard_reject" ? "hardReject" : "warning",
+      findEvidence(lines, ad.location),
       "On-site role outside Helsinki/Espoo/Vantaa.",
     );
   }
@@ -96,7 +111,7 @@ function evaluateLocationGate(
     "location",
     config,
     "warning",
-    evidenceOrNull(1, ad.location ?? ""),
+    findEvidence(lines, ad.location),
     "Location or arrangement unclear.",
   );
 }
@@ -104,6 +119,7 @@ function evaluateLocationGate(
 function evaluateSeniorityGate(
   ad: ExtractedAd,
   config: GateConfig,
+  lines: string[],
 ): GateResult {
   if (!config.enabled) {
     return gateResult("seniority", config, "none", null, "Seniority gate disabled.");
@@ -114,7 +130,7 @@ function evaluateSeniorityGate(
       "seniority",
       config,
       config.mode === "hard_reject" ? "hardReject" : "warning",
-      evidenceOrNull(1, ad.title ?? ""),
+      findEvidence(lines, ad.title),
       `Clearly ${ad.seniority} role; owner has no paid software-developer employment.`,
     );
   }
@@ -124,7 +140,7 @@ function evaluateSeniorityGate(
       "seniority",
       config,
       "warning",
-      evidenceOrNull(1, ad.title ?? ""),
+      findEvidence(lines, ad.title),
       "Seniority not stated; treat as warning.",
     );
   }
@@ -135,6 +151,7 @@ function evaluateSeniorityGate(
 function evaluateRoleTypeGate(
   ad: ExtractedAd,
   config: GateConfig,
+  lines: string[],
 ): GateResult {
   if (!config.enabled) {
     return gateResult("roleType", config, "none", null, "Role type gate disabled.");
@@ -144,8 +161,8 @@ function evaluateRoleTypeGate(
     return gateResult(
       "roleType",
       config,
-      "hardReject",
-      evidenceOrNull(1, ad.title ?? ""),
+      config.mode === "hard_reject" ? "hardReject" : "warning",
+      findEvidence(lines, ad.title),
       "Non-software development role.",
     );
   }
@@ -155,7 +172,7 @@ function evaluateRoleTypeGate(
       "roleType",
       config,
       "warning",
-      evidenceOrNull(1, ad.title ?? ""),
+      findEvidence(lines, ad.title),
       "Role type unclear.",
     );
   }
@@ -173,7 +190,7 @@ function evaluateProfessionalExperienceGate(
       "professionalExperience",
       config,
       "none",
-      null,
+      ad.mustHave.find((r) => /5\s*\+?\s*vuotta|5\s*\+\s*years|at least 5|viisi\s*vuotta/i.test(r.text))?.evidence ?? null,
       "Professional experience gate disabled.",
     );
   }
@@ -200,7 +217,7 @@ function evaluateProfessionalExperienceGate(
       "professionalExperience",
       config,
       config.mode === "hard_reject" ? "hardReject" : "warning",
-      null,
+      ad.mustHave.find((r) => /3\s*[–-]\s*4|3 to 4|kolme.*neljä/i.test(r.text))?.evidence ?? null,
       "Mandatory 5+ years professional software development; owner has none.",
     );
   }
@@ -228,6 +245,7 @@ function evaluateLanguageGate(
   ad: ExtractedAd,
   profileFacts: ProfileFactRef[],
   config: GateConfig,
+  lines: string[],
 ): GateResult {
   if (!config.enabled) {
     return gateResult("language", config, "none", null, "Language gate disabled.");
@@ -237,12 +255,12 @@ function evaluateLanguageGate(
     .filter((fact) => fact.category === "languages" && fact.approval === "approved")
     .map((fact) => fact.textFi.toLowerCase());
 
-  const requiredLanguages = ad.languages.filter((lang) =>
-    /suomi|finnish|englanti|english|ruotsi|swedish/i.test(lang),
+  const requiredLanguages = ad.mustHave.filter((requirement) =>
+    /suomi|finnish|englanti|english|ruotsi|swedish/i.test(requirement.text),
   );
 
-  for (const required of requiredLanguages) {
-    const requiredLower = required.toLowerCase();
+  for (const requirement of requiredLanguages) {
+    const requiredLower = requirement.text.toLowerCase();
     const supported = ownerLanguages.some((owner) =>
       requiredLower.includes("finnish") ||
       requiredLower.includes("suomi")
@@ -258,9 +276,9 @@ function evaluateLanguageGate(
       return gateResult(
         "language",
         config,
-        "hardReject",
-        { line: 1, quote: required },
-        `Mandatory language not clearly held: ${required}.`,
+        config.mode === "hard_reject" ? "hardReject" : "warning",
+        requirement.evidence ?? findEvidence(lines, requirement.text),
+        `Mandatory language not clearly held: ${requirement.text}.`,
       );
     }
   }

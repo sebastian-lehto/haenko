@@ -158,7 +158,7 @@ describe("combineExtraction", () => {
     expect(yearsReq?.evidence).toEqual({ line: 3, quote: "2+ years of work experience in fullstack development" });
   });
 
-  it("drops requirements with invalid line numbers", () => {
+  it("rejects requirements with invalid line numbers", () => {
     const structure: StructureExtraction = {
       employer: null,
       title: "Dev",
@@ -177,21 +177,40 @@ describe("combineExtraction", () => {
       niceToHave: [],
     };
 
-    const result = combineExtraction(structure, requirements, lines);
-    expect(result.mustHave).toHaveLength(0);
+    expect(() => combineExtraction(structure, requirements, lines)).toThrow(
+      "Workers AI referenced a missing or blank advertisement line.",
+    );
   });
 });
 
 class FlakyProvider implements AiProvider {
   private attempts = 0;
+  readonly requests: AiProviderRequest<unknown>[] = [];
   constructor(private readonly first: unknown, private readonly second: unknown) {}
 
-  async generateJson<T>(_request: AiProviderRequest<T>): Promise<T> {
+  async generateJson<T>(request: AiProviderRequest<T>): Promise<T> {
+    this.requests.push(request as AiProviderRequest<unknown>);
     this.attempts += 1;
     if (this.attempts === 1) {
-      throw new ProviderFailure("MALFORMED_OUTPUT", "first attempt rejected");
+      throw new ProviderFailure(
+        "MALFORMED_OUTPUT",
+        "Extraction returned no usable fields.",
+      );
     }
     return this.second as T;
+  }
+}
+
+class MalformedProvider implements AiProvider {
+  calls = 0;
+
+  async generateJson<T>(_request: AiProviderRequest<T>): Promise<T> {
+    this.calls += 1;
+    const failure = new ProviderFailure(
+      "MALFORMED_OUTPUT",
+      "Workers AI returned output that did not match the required schema. Raw response: {\"mustHave\":[",
+    );
+    throw failure;
   }
 }
 
@@ -221,6 +240,19 @@ describe("extractStructure retry", () => {
     const result = await extractStructure(provider, "prompt");
     expect(result.title).toBe("Dev");
     expect(result.technologies).toEqual(["React"]);
+    expect(provider.requests).toHaveLength(2);
+    expect(provider.requests[1]?.prompt).toContain(
+      "The previous extraction returned no usable fields",
+    );
+  });
+
+  it("does not expose malformed response content", async () => {
+    const provider = new MalformedProvider();
+
+    await expect(extractStructure(provider, "prompt")).rejects.toMatchObject({
+      code: "MALFORMED_OUTPUT",
+    });
+    expect(provider.calls).toBe(2);
   });
 
   it("throws when structure stays empty after retries", async () => {

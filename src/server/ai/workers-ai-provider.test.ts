@@ -50,6 +50,19 @@ class FakeQuota implements NeuronQuotaStore {
   }
 }
 
+class CountingQuota implements NeuronQuotaStore {
+  readonly reservations: number[] = [];
+
+  async reserveNeurons(_day: string, neurons: number): Promise<number | null> {
+    this.reservations.push(neurons);
+    return neurons;
+  }
+
+  async getUsage(): Promise<number> {
+    return this.reservations.reduce((total, neurons) => total + neurons, 0);
+  }
+}
+
 describe("Workers AI provider", () => {
   it("returns schema-validated JSON through the allowlisted model", async () => {
     const ai = new FakeWorkersAiBinding(async () => ({
@@ -76,6 +89,21 @@ describe("Workers AI provider", () => {
     ).rejects.toMatchObject<Partial<ProviderFailure>>({
       code: "MALFORMED_OUTPUT",
     });
+  });
+
+  it("reserves quota before a malformed response", async () => {
+    const ai = new FakeWorkersAiBinding(async () => ({
+      response: JSON.stringify({ value: "ok", extra: true }),
+    }));
+    const quota = new CountingQuota();
+    const provider = createWorkersAiProvider(ai, quota);
+
+    await expect(
+      provider.generateJson({ prompt: "test", schema: outputSchema }),
+    ).rejects.toMatchObject<Partial<ProviderFailure>>({
+      code: "MALFORMED_OUTPUT",
+    });
+    expect(quota.reservations).toEqual([305]);
   });
 
   it("accepts a structured response object", async () => {
@@ -126,7 +154,7 @@ describe("Workers AI provider", () => {
     });
   });
 
-  it("fails visibly after calling the provider when quota is exhausted", async () => {
+  it("does not call the provider when quota is exhausted", async () => {
     const ai = new FakeWorkersAiBinding(async () => ({
       response: JSON.stringify({ value: "unused" }),
     }));
@@ -137,6 +165,6 @@ describe("Workers AI provider", () => {
     ).rejects.toMatchObject<Partial<ProviderFailure>>({
       code: "QUOTA_EXCEEDED",
     });
-    expect(ai.calls).toHaveLength(1);
+    expect(ai.calls).toHaveLength(0);
   });
 });

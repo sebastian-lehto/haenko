@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Verdict = "apply" | "maybe" | "skip";
 
@@ -52,7 +52,6 @@ export default function AnalyzePage() {
   const [adText, setAdText] = useState("");
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [debugInfo, setDebugInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
 
@@ -74,6 +73,19 @@ export default function AnalyzePage() {
   const [letterLanguage, setLetterLanguage] = useState<"fi" | "en" | "ask">("ask");
 
   const maxChars = 30_000;
+
+  useEffect(() => {
+    fetch("/api/health")
+      .then((response) => response.json() as Promise<{ version?: string }>)
+      .then((payload) => {
+        if (payload.version) {
+          setVersion(payload.version);
+        }
+      })
+      .catch(() => {
+        // Version is non-critical; ignore failures on load.
+      });
+  }, []);
 
   const handleSubmit = useCallback(async (event: React.FormEvent) => {
     event.preventDefault();
@@ -99,17 +111,14 @@ export default function AnalyzePage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Analysis failed.");
-        setDebugInfo(payload.error ?? "Analysis failed.");
+        setError(payload.error || "Analysis failed.");
         return;
       }
 
       setError(null);
-      setDebugInfo(null);
       setResult(payload.result ?? null);
     } catch {
       setError("Analysis failed. Please try again.");
-      setDebugInfo("Analysis failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -201,13 +210,6 @@ export default function AnalyzePage() {
         <div className="rounded bg-red-50 p-3 text-red-700 text-sm" role="alert">
           {error}
         </div>
-      )}
-
-      {debugInfo && (
-        <details className="border bg-amber-50 p-3 text-amber-800 text-sm" role="alert">
-          <summary className="font-medium cursor-pointer">Debug info (raw Workers AI output)</summary>
-          <pre className="mt-2 text-xs overflow-x-auto whitespace-pre-wrap font-mono">{debugInfo}</pre>
-        </details>
       )}
 
       {result && (

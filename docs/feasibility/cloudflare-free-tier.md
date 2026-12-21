@@ -60,9 +60,20 @@ Current free-model candidates in the official pricing table include:
 - `@cf/meta/llama-3.3-70b-instruct-fp8-fast`
 - `@cf/google/gemma-3-12b-it`
 
-The adapter reserves 305 Neurons per call as a conservative upper bound.
-This is a quota-safety estimate, not the measured model usage. The live smoke
-request consumed 3.639 Neurons for 52 prompt tokens and 11 completion tokens.
+The app reserves 75 Neurons per AI call toward its 10,000-Neuron daily guard.
+This estimate was recalibrated on 2026-12-21: the dashboard showed about 1,970
+actual Neurons while D1 recorded 32 calls reserved at 305 each. That is about
+62 actual Neurons per call; 75 keeps roughly 22% headroom.
+
+To recalibrate later, compare the Cloudflare dashboard and D1 for the same UTC
+day. While the reservation is unchanged for that day, provider call count is
+`ai_neuron_quota.neurons / reservationNeuronsPerCall`. Set
+`AI_QUOTA_POLICY.reservationNeuronsPerCall` in `src/server/ai/quota-policy.ts`
+to `ceil(actual dashboard Neurons / call count * 1.2)`. The internal counter is
+an estimate, not Cloudflare's actual usage. Both daily counters use UTC days.
+
+The earlier live smoke request consumed 3.639 Neurons for 52 prompt tokens and
+11 completion tokens.
 
 Sources:
 

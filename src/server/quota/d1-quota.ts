@@ -2,7 +2,9 @@ import "server-only";
 
 import { z } from "zod";
 
-export const DAILY_NEURON_LIMIT = 10_000;
+import { AI_QUOTA_POLICY } from "../ai/quota-policy";
+
+export const DAILY_NEURON_LIMIT = AI_QUOTA_POLICY.dailyLimitNeurons;
 
 const daySchema = z
   .string()

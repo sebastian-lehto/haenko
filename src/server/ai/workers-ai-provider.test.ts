@@ -8,6 +8,7 @@ import {
 } from "./provider";
 import {
   createWorkersAiProvider,
+  REQUEST_NEURON_RESERVATION,
   type WorkersAiBinding,
 } from "./workers-ai-provider";
 
@@ -68,7 +69,7 @@ describe("Workers AI provider", () => {
     const ai = new FakeWorkersAiBinding(async () => ({
       response: JSON.stringify({ value: "ok" }),
     }));
-    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(REQUEST_NEURON_RESERVATION));
 
     await expect(
       provider.generateJson({ prompt: "test", schema: outputSchema }),
@@ -82,7 +83,7 @@ describe("Workers AI provider", () => {
     const ai = new FakeWorkersAiBinding(async () => ({
       response: JSON.stringify({ value: "ok", extra: true }),
     }));
-    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(REQUEST_NEURON_RESERVATION));
 
     await expect(
       provider.generateJson({ prompt: "test", schema: outputSchema }),
@@ -103,14 +104,14 @@ describe("Workers AI provider", () => {
     ).rejects.toMatchObject<Partial<ProviderFailure>>({
       code: "MALFORMED_OUTPUT",
     });
-    expect(quota.reservations).toEqual([305]);
+    expect(quota.reservations).toEqual([REQUEST_NEURON_RESERVATION]);
   });
 
   it("accepts a structured response object", async () => {
     const ai = new FakeWorkersAiBinding(async () => ({
       response: { value: "ok" },
     }));
-    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(REQUEST_NEURON_RESERVATION));
 
     await expect(
       provider.generateJson({ prompt: "test", schema: outputSchema }),
@@ -122,7 +123,7 @@ describe("Workers AI provider", () => {
       response: { value: "ok" },
       usage: { prompt_tokens: 10, completion_tokens: 2 },
     }));
-    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(REQUEST_NEURON_RESERVATION));
 
     await expect(
       provider.generateJson({ prompt: "test", schema: outputSchema }),
@@ -149,7 +150,7 @@ describe("Workers AI provider", () => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       const ai = new FakeWorkersAiBinding(async () => response);
-      const provider = createWorkersAiProvider(ai, new FakeQuota(305), {
+      const provider = createWorkersAiProvider(ai, new FakeQuota(REQUEST_NEURON_RESERVATION), {
         correlationId: "test-ray-id",
       });
 
@@ -183,7 +184,7 @@ describe("Workers AI provider", () => {
         },
       ],
     }));
-    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(REQUEST_NEURON_RESERVATION));
 
     await expect(
       provider.generateJson({ prompt: "test", schema: outputSchema }),
@@ -194,7 +195,7 @@ describe("Workers AI provider", () => {
     const ai = new FakeWorkersAiBinding(
       () => new Promise<unknown>(() => undefined),
     );
-    const provider = createWorkersAiProvider(ai, new FakeQuota(305));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(REQUEST_NEURON_RESERVATION));
 
     await expect(
       provider.generateJson({

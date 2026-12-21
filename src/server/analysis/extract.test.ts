@@ -184,14 +184,33 @@ describe("combineExtraction", () => {
 
 class FlakyProvider implements AiProvider {
   private attempts = 0;
+  readonly requests: AiProviderRequest<unknown>[] = [];
   constructor(private readonly first: unknown, private readonly second: unknown) {}
 
-  async generateJson<T>(_request: AiProviderRequest<T>): Promise<T> {
+  async generateJson<T>(request: AiProviderRequest<T>): Promise<T> {
+    this.requests.push(request as AiProviderRequest<unknown>);
     this.attempts += 1;
     if (this.attempts === 1) {
-      throw new ProviderFailure("MALFORMED_OUTPUT", "first attempt rejected");
+      throw new ProviderFailure(
+        "MALFORMED_OUTPUT",
+        "Extraction returned no usable fields.",
+      );
     }
     return this.second as T;
+  }
+}
+
+class MalformedProvider implements AiProvider {
+  calls = 0;
+
+  async generateJson<T>(_request: AiProviderRequest<T>): Promise<T> {
+    this.calls += 1;
+    const failure = new ProviderFailure(
+      "MALFORMED_OUTPUT",
+      "Workers AI returned output that did not match the required schema. Raw response: {\"mustHave\":[",
+    );
+    failure.rawResponse = '{"mustHave":[{';
+    throw failure;
   }
 }
 
@@ -221,6 +240,20 @@ describe("extractStructure retry", () => {
     const result = await extractStructure(provider, "prompt");
     expect(result.title).toBe("Dev");
     expect(result.technologies).toEqual(["React"]);
+    expect(provider.requests).toHaveLength(2);
+    expect(provider.requests[1]?.prompt).toContain(
+      "The previous extraction returned no usable fields",
+    );
+  });
+
+  it("does not retry malformed output and preserves the full raw response", async () => {
+    const provider = new MalformedProvider();
+
+    await expect(extractStructure(provider, "prompt")).rejects.toMatchObject({
+      code: "MALFORMED_OUTPUT",
+      rawResponse: '{"mustHave":[{',
+    });
+    expect(provider.calls).toBe(1);
   });
 
   it("throws when structure stays empty after retries", async () => {

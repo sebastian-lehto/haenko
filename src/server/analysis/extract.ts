@@ -196,6 +196,8 @@ contains requirements. Extract at least the mustHave and niceToHave
 requirements with their line numbers. Return a complete JSON object.
 `.trim();
 
+const EMPTY_EXTRACTION_MESSAGE = "Extraction returned no usable fields.";
+
 async function generateJsonWithRetry(
   provider: AiProvider,
   prompt: string,
@@ -212,47 +214,33 @@ async function generateJsonWithRetry(
         timeoutMs: 15_000,
       });
       if (emptyCheck(raw)) {
-        const emptyError = new ProviderFailure(
+        throw new ProviderFailure(
           "MALFORMED_OUTPUT",
-          "Extraction returned no usable fields.",
+          EMPTY_EXTRACTION_MESSAGE,
         );
-        throw emptyError;
       }
       return raw;
     } catch (cause) {
       lastError = cause;
-      if (cause instanceof ProviderFailure) {
-        const feedbackSuffix =
-          cause.message.includes("no usable fields")
-            ? emptyFeedbackSuffix
-            : `\n\nYour previous response was rejected by the output schema:\n${cause instanceof Error ? cause.message : String(cause)}\nReturn a JSON object that conforms to the schema. Do not omit required fields; use null for unknown text and "unclear" for unknown enums.`;
-        const feedback = `${prompt}${feedbackSuffix}`;
-
-        try {
-          const raw = await provider.generateJson<unknown>({
-            prompt: feedback,
-            schema,
-            timeoutMs: 15_000,
-          });
-          if (!emptyCheck(raw)) {
-            return raw;
-          }
-          lastError = new ProviderFailure(
-            "MALFORMED_OUTPUT",
-            "Retry extraction returned no usable fields.",
-          );
-        } catch (retryCause) {
-          lastError = retryCause;
-        }
+      if (
+        !(cause instanceof ProviderFailure) ||
+        cause.message !== EMPTY_EXTRACTION_MESSAGE
+      ) {
+        throw cause;
       }
+      prompt = `${prompt}${emptyFeedbackSuffix}`;
     }
   }
 
-  throw new ProviderFailure(
+  const failure = new ProviderFailure(
     "MALFORMED_OUTPUT",
     `Workers AI could not extract valid output after retries. Last error code: ${lastError instanceof ProviderFailure ? lastError.code : "unknown"}, message: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
     { cause: lastError },
   );
+  if (lastError instanceof ProviderFailure && lastError.rawResponse !== undefined) {
+    failure.rawResponse = lastError.rawResponse;
+  }
+  throw failure;
 }
 
 export async function extractStructure(

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { AiProvider } from "../../../server/ai/provider";
+import { AiProvider, ProviderFailure } from "../../../server/ai/provider";
 import {
   createWorkersAiProvider,
   type WorkersAiBinding,
@@ -83,7 +83,12 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof Error) {
       return NextResponse.json(
-        { error: error.message, version: env.VERSION },
+        {
+          error: error.message,
+          rawResponse:
+            error instanceof ProviderFailure ? error.rawResponse : undefined,
+          version: env.VERSION,
+        },
         { status: 400 },
       );
     }

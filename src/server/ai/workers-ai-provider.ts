@@ -80,22 +80,32 @@ function parseJson(text: string, causeLabel: string): unknown {
   }
 }
 
+function serializeRawResponse(rawResponse: unknown): string | undefined {
+  if (rawResponse === undefined) return undefined;
+  if (typeof rawResponse === "string") return rawResponse;
+  try {
+    return JSON.stringify(rawResponse);
+  } catch {
+    return String(rawResponse);
+  }
+}
+
 function malformedOutput(
   cause?: unknown,
   rawResponse?: unknown,
 ): ProviderFailure {
-  const preview =
-    rawResponse === undefined
-      ? ""
-      : ` Raw response preview: ${JSON.stringify(rawResponse)}`;
+  const raw = serializeRawResponse(rawResponse);
+  const detail = raw === undefined ? "" : ` Raw response: ${raw}`;
   console.log(
-    `[haenko:ai] Workers AI malformed output. Cause: ${cause instanceof Error ? cause.message : String(cause)}${preview}`,
+    `[haenko:ai] Workers AI malformed output. Cause: ${cause instanceof Error ? cause.message : String(cause)}${detail}`,
   );
-  return new ProviderFailure(
+  const failure = new ProviderFailure(
     "MALFORMED_OUTPUT",
-    `Workers AI returned output that did not match the required schema.${preview}`,
+    `Workers AI returned output that did not match the required schema.${detail}`,
     cause === undefined ? undefined : { cause },
   );
+  failure.rawResponse = raw;
+  return failure;
 }
 
 export function createWorkersAiProvider(

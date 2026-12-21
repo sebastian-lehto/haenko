@@ -104,6 +104,7 @@ export default function AnalyzePage() {
       const payload = (await response.json()) as {
         result?: AnalysisResult;
         error?: string;
+        rawResponse?: string;
         version?: string;
       };
 
@@ -112,8 +113,12 @@ export default function AnalyzePage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Analysis failed.");
-        setDebugInfo(payload.error ?? "Analysis failed.");
+        const rawResponse = payload.rawResponse;
+        const headline =
+          rawResponse &&
+          payload.error?.split(" Raw response: ")[0]?.trim();
+        setError(headline || payload.error || "Analysis failed.");
+        setDebugInfo(rawResponse ?? payload.error ?? "Analysis failed.");
         return;
       }
 

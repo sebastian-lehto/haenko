@@ -125,30 +125,6 @@ export function createWorkersAiProvider(
         );
       }
 
-      let reserved: number | null;
-      try {
-        reserved = await quota.reserveNeurons(
-          utcDay(clock()),
-          REQUEST_NEURON_RESERVATION,
-        );
-      } catch (cause) {
-        throw new ProviderFailure(
-          "QUOTA_UNAVAILABLE",
-          "The application Neuron quota is unavailable.",
-          { cause },
-        );
-      }
-
-      if (reserved === null) {
-        console.log(
-          `[haenko:ai] QUOTA_EXCEEDED: daily Neuron limit (${DAILY_NEURON_LIMIT}) reached for ${utcDay(clock())}`,
-        );
-        throw new ProviderFailure(
-          "QUOTA_EXCEEDED",
-          "The application daily Neuron quota is exhausted.",
-        );
-      }
-
       const effectiveTimeoutMs = request.data.timeoutMs ?? timeoutMs;
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -235,6 +211,34 @@ export function createWorkersAiProvider(
           `[haenko:ai] Workers AI schema mismatch. Prompt: ${JSON.stringify(prompt).slice(0, 500)}. Raw response: ${JSON.stringify(rawResponse)}. Parsed JSON: ${JSON.stringify(json)}. Schema errors: ${JSON.stringify(parsedJson.error.issues)}`,
         );
         throw malformedOutput(parsedJson.error, json);
+      }
+
+      // Only consume D1 quota after a successful extraction, so the app's
+      // counter stays aligned with Cloudflare's dashboard (which only counts
+      // successful invocations). Failed schema-mismatched requests do not
+      // increment the internal quota.
+      let reserved: number | null;
+      try {
+        reserved = await quota.reserveNeurons(
+          utcDay(clock()),
+          REQUEST_NEURON_RESERVATION,
+        );
+      } catch (cause) {
+        throw new ProviderFailure(
+          "QUOTA_UNAVAILABLE",
+          "The application Neuron quota is unavailable.",
+          { cause },
+        );
+      }
+
+      if (reserved === null) {
+        console.log(
+          `[haenko:ai] QUOTA_EXCEEDED: daily Neuron limit (${DAILY_NEURON_LIMIT}) reached for ${utcDay(clock())}`,
+        );
+        throw new ProviderFailure(
+          "QUOTA_EXCEEDED",
+          "The application daily Neuron quota is exhausted.",
+        );
       }
 
       return parsedJson.data;

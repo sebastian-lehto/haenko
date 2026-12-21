@@ -25,6 +25,7 @@ export default defineConfig({
       BETTER_AUTH_URL: bindings.text(
         "https://haenko.sebastian-lehto.workers.dev",
       ),
+      VERSION: bindings.text("dev"),
     },
   }),
 });

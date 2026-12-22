@@ -1,0 +1,10 @@
+# Keep text files stable across Windows, WSL, and Linux checkouts.
+* text=auto eol=lf
+
+# Preserve binary assets without line-ending conversion.
+*.docx -text -eol
+*.ico -text -eol
+*.png -text -eol
+*.jpg -text -eol
+*.jpeg -text -eol
+*.webp -text -eol

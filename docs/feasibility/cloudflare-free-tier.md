@@ -1,9 +1,9 @@
 # Cloudflare Free-Tier Feasibility Report
 
-- Status: PHASE 0 IN PROGRESS
+- Status: COMPLETE
 - Date: 2026-12-19
-- Decision requested: adopt Cloudflare Workers AI and Cloudflare Workers
-  hosting for a strict €0 target
+- Decision: use Cloudflare Workers AI and Cloudflare Workers hosting for the
+  single-owner application while retaining the strict €0 target
 
 ## Executive decision
 
@@ -20,8 +20,8 @@ This is the strongest current candidate for the owner's strict €0 target:
 - The current Next.js app can be deployed on Cloudflare Workers through
   `vinext`, which Cloudflare currently recommends for full-stack Next.js.
 
-This remains a feasibility decision, not a live-service authorization.
-The owner has confirmed the account is on Workers Free with no payment
+This report records the feasibility decision and its validation evidence.
+The owner confirmed the account is on Workers Free with no payment
 method. `vinext` compatibility and both production builds are now verified.
 Model quality and database integration still require verification.
 

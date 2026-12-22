@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { ProviderFailure } from "../../../server/ai/provider";
 import {
   createWorkersAiProvider,
   type WorkersAiBinding,
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
   }
 
   const { analysis } = parsed.data;
+  const correlationId = request.headers.get("cf-ray") ?? crypto.randomUUID();
 
   // Cover letters are only generated for Apply/Maybe results unless the user
   // explicitly overrides a Skip. The caller must assert the override.
@@ -70,18 +72,41 @@ export async function POST(request: Request) {
 
   const quota = new D1NeuronQuota(database);
   const provider = createWorkersAiProvider(ai as WorkersAiBinding, quota, {
-    correlationId: request.headers.get("cf-ray") ?? crypto.randomUUID(),
+    correlationId,
   });
 
   let result;
   try {
     result = await generateLetter(provider, profileFacts, parsed.data);
   } catch (error) {
-    if (error instanceof Error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error instanceof ProviderFailure) {
+      const status =
+        error.code === "QUOTA_EXCEEDED"
+          ? 429
+          : error.code === "QUOTA_UNAVAILABLE"
+            ? 503
+            : error.code === "TIMEOUT"
+              ? 504
+              : 502;
+      return NextResponse.json(
+        {
+          error: error.message,
+          diagnostic: {
+            correlationId,
+            code: error.code,
+            stage: error.stage,
+            operation: error.operation,
+          },
+          version: env.VERSION,
+        },
+        { status },
+      );
     }
-    return NextResponse.json({ error: "Letter generation failed." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Cover-letter generation failed.", version: env.VERSION },
+      { status: 500 },
+    );
   }
 
-  return NextResponse.json({ result });
+  return NextResponse.json({ result, version: env.VERSION });
 }

@@ -16,7 +16,7 @@ export const coverLetterInputSchema = z.object({
 export type CoverLetterInput = z.infer<typeof coverLetterInputSchema>;
 
 export const coverLetterOutputSchema = z.object({
-  letter: z.string().min(50).max(1_200),
+  letter: z.string().min(50).max(2_400),
   language: z.enum(["fi", "en"]),
 });
 
@@ -245,11 +245,6 @@ export function verifyLetterClaims(
   return claims;
 }
 
-const letterModelSchema = z.object({
-  letter: z.string().min(50).max(1_200),
-  language: z.enum(["fi", "en"]),
-});
-
 export async function generateLetter(
   provider: AiProvider,
   profileFacts: ProfileFactRef[],
@@ -267,26 +262,17 @@ export async function generateLetter(
 
   const prompt = buildLetterPrompt(language, profileFacts, ad, motivation);
 
-  let letter: string;
-  let modelLanguage: "fi" | "en";
-  try {
-    const output = await provider.generateJson<{
-      letter: string;
-      language: "fi" | "en";
-    }>({
-      prompt,
-      schema: letterModelSchema,
-      timeoutMs: 20_000,
-    });
-    letter = output.letter;
-    modelLanguage = output.language;
-  } catch (cause) {
-    throw new Error(
-      `Cover-letter generation failed: ${
-        cause instanceof Error ? cause.message : String(cause)
-      }`,
-    );
-  }
+  const output = await provider.generateJson<{
+    letter: string;
+    language: "fi" | "en";
+  }>({
+    prompt,
+    schema: coverLetterOutputSchema,
+    timeoutMs: 30_000,
+    maxTokens: 2_048,
+    operation: "cover_letter",
+  });
+  const { letter, language: modelLanguage } = output;
 
   const claims = verifyLetterClaims(letter, profileFacts);
 

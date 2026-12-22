@@ -4,6 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 
 type Verdict = "apply" | "maybe" | "skip";
 
+function requirementStatusClass(credit: string): string {
+  if (credit === "met") return "requirement-met";
+  if (credit === "partial") return "requirement-partial";
+  return "requirement-missing";
+}
+
 interface AnalysisResult {
   extracted: {
     employer: string | null;
@@ -151,8 +157,24 @@ export default function AnalyzePage() {
       });
 
       if (!response.ok) {
-        const payload = (await response.json()) as { error?: string };
-        setLetterError(payload.error ?? "Letter generation failed.");
+        const payload = (await response.json()) as {
+          error?: string;
+          diagnostic?: {
+            correlationId: string;
+            code: string;
+            stage?: string;
+            operation?: string;
+          };
+          version?: string;
+        };
+        if (payload.version) {
+          setVersion(payload.version);
+        }
+        const diagnostic = payload.diagnostic;
+        const detail = diagnostic
+          ? ` [${diagnostic.operation ?? diagnostic.code}${diagnostic.stage ? `/${diagnostic.stage}` : ""}; ${diagnostic.correlationId}]`
+          : "";
+        setLetterError(`${payload.error ?? "Letter generation failed."}${detail}`);
         return;
       }
 
@@ -161,7 +183,10 @@ export default function AnalyzePage() {
         language: "fi" | "en";
         claims: Array<{ claim: string; supported: boolean; profileFactId: string | null; issue?: string }>;
         needsChoice: boolean;
-      } };
+      }; version?: string };
+      if (payload.version) {
+        setVersion(payload.version);
+      }
       setLetterResult(payload.result);
       setLetterDraft(payload.result.letter);
     } catch {
@@ -363,14 +388,17 @@ export default function AnalyzePage() {
 
           <details className="border rounded p-3">
             <summary className="font-medium">Matched requirements</summary>
-            <ul className="mt-2 space-y-2 text-sm">
+            <ul className="requirement-list mt-2 text-sm">
               {result.scoring.matchedRequirements.map((match) => (
-                <li key={match.requirement.text}>
+                <li
+                  className={`requirement-match ${requirementStatusClass(match.credit)}`}
+                  key={match.requirement.text}
+                >
                   <span className="font-medium">{match.requirement.text}</span>{" "}
                   <span className="text-xs text-muted-foreground">
                     ({match.requirement.category})
                   </span>
-                  <p className="text-xs">{match.credit}</p>
+                  <span className="requirement-status">{match.credit}</span>
                   <p className="text-xs text-muted-foreground">
                     {match.explanation}
                   </p>
@@ -475,7 +503,6 @@ export default function AnalyzePage() {
                     value={letterDraft}
                     onChange={(event) => setLetterDraft(event.target.value)}
                     rows={10}
-                    readOnly
                   />
                   {letterResult.claims.length > 0 && (
                     <div className="text-xs text-muted-foreground">

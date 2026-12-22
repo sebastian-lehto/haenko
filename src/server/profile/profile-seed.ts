@@ -270,3 +270,47 @@ export const PROFILE_SEED: ReadonlyArray<
     },
   ],
 ];
+
+export const PROFILE_POLISH_SEED: ReadonlyArray<
+  readonly [id: string, fact: ProfileFactInput]
+> = [
+  [
+    "skill-automation-root-cause",
+    {
+      category: "skills",
+      textFi: "Automatisoin toistuvia tehtäviä ja selvitän ohjelmisto-ongelmien juurisyitä projektityössä.",
+      textEn: "I automate repetitive tasks and investigate software problems to fix their root causes in projects.",
+      approval: "approved",
+      skillLevel: "project",
+      experienceType: "personal_project",
+      ownership: "mine",
+      structuredMetadata: { skills: ["automation", "root cause analysis"] },
+    },
+  ],
+  [
+    "skill-product-quality",
+    {
+      category: "skills",
+      textFi: "Kiinnitän huomiota yksityiskohtiin ja varmistan ominaisuuksien toimivuuden testeillä.",
+      textEn: "I pay attention to detail and verify that product features work as intended with tests.",
+      approval: "approved",
+      skillLevel: "project",
+      experienceType: "personal_project",
+      ownership: "mine",
+      structuredMetadata: { skills: ["attention to detail", "product quality", "testing"] },
+    },
+  ],
+  [
+    "practice-team-collaboration",
+    {
+      category: "working_practices",
+      textFi: "Tiimiprojektikokemusta Scrumissa, päivittäisissä tapaamisissa, retrospektiiveissä ja pull request -yhteistyössä.",
+      textEn: "Team project experience using Scrum, daily meetings, retrospectives and pull request collaboration.",
+      approval: "approved",
+      skillLevel: "project",
+      experienceType: "team_project",
+      ownership: "team",
+      structuredMetadata: { practices: ["Scrum", "retrospectives", "pull requests"] },
+    },
+  ],
+];

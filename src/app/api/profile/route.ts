@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 
 import { profileFactInputSchema } from "../../../server/profile/profile-fact";
 import { D1ProfileFacts } from "../../../server/profile/d1-profile-facts";
-import { PROFILE_SEED } from "../../../server/profile/profile-seed";
+import {
+  PROFILE_POLISH_SEED,
+  PROFILE_SEED,
+} from "../../../server/profile/profile-seed";
 import { requireOwner } from "../../../server/auth/require-owner";
 
 export async function GET(request: Request) {
@@ -14,7 +17,8 @@ export async function GET(request: Request) {
   }
 
   const repository = new D1ProfileFacts(env.DB);
-  const facts = await repository.seedIfEmpty(session.user.id, PROFILE_SEED);
+  await repository.seedIfEmpty(session.user.id, PROFILE_SEED);
+  const facts = await repository.seedMissing(session.user.id, PROFILE_POLISH_SEED);
 
   return NextResponse.json({ facts });
 }

@@ -77,6 +77,14 @@ describe("Workers AI provider", () => {
 
     expect(ai.calls).toHaveLength(1);
     expect(ai.calls[0]?.model).toBe(WORKERS_AI_MODEL);
+    expect(ai.calls[0]?.inputs.response_format).toMatchObject({
+      type: "json_schema",
+      json_schema: {
+        type: "object",
+        properties: { value: { type: "string" } },
+        required: ["value"],
+      },
+    });
   });
 
   it("rejects malformed or extra output fields", async () => {
@@ -90,6 +98,50 @@ describe("Workers AI provider", () => {
     ).rejects.toMatchObject<Partial<ProviderFailure>>({
       code: "MALFORMED_OUTPUT",
     });
+  });
+
+  it("logs the received type for schema mismatches without logging values", async () => {
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const ai = new FakeWorkersAiBinding(async () => ({
+        response: { value: 12345 },
+      }));
+      const provider = createWorkersAiProvider(ai, new FakeQuota(REQUEST_NEURON_RESERVATION));
+
+      await expect(
+        provider.generateJson({ prompt: "private ad text", schema: outputSchema }),
+      ).rejects.toMatchObject({ stage: "output_schema" });
+
+      const serializedLogs = JSON.stringify(warning.mock.calls);
+      expect(serializedLogs).toContain('"receivedType":"number"');
+      expect(serializedLogs).not.toContain("12345");
+      expect(serializedLogs).not.toContain("private ad text");
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
+  it("logs a bounded preview when a schema mismatch is a string", async () => {
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const stringArraySchema = z.object({ value: z.array(z.string()) }).strict();
+      const modelText = "returned model text";
+      const ai = new FakeWorkersAiBinding(async () => ({
+        response: { value: modelText },
+      }));
+      const provider = createWorkersAiProvider(ai, new FakeQuota(REQUEST_NEURON_RESERVATION));
+
+      await expect(
+        provider.generateJson({ prompt: "private ad text", schema: stringArraySchema }),
+      ).rejects.toMatchObject({ stage: "output_schema" });
+
+      const serializedLogs = JSON.stringify(warning.mock.calls);
+      expect(serializedLogs).toContain('"receivedType":"string"');
+      expect(serializedLogs).toContain('"receivedPreview":"returned model text"');
+      expect(serializedLogs).not.toContain("private ad text");
+    } finally {
+      warning.mockRestore();
+    }
   });
 
   it("reserves quota before a malformed response", async () => {
@@ -116,6 +168,21 @@ describe("Workers AI provider", () => {
     await expect(
       provider.generateJson({ prompt: "test", schema: outputSchema }),
     ).resolves.toEqual({ value: "ok" });
+  });
+
+  it("passes the requested output-token budget to Workers AI", async () => {
+    const ai = new FakeWorkersAiBinding(async () => ({
+      response: JSON.stringify({ value: "ok" }),
+    }));
+    const provider = createWorkersAiProvider(ai, new FakeQuota(REQUEST_NEURON_RESERVATION));
+
+    await provider.generateJson({
+      prompt: "test",
+      schema: outputSchema,
+      maxTokens: 1024,
+    });
+
+    expect(ai.calls[0]?.inputs.max_tokens).toBe(1024);
   });
 
   it("accepts response envelope metadata from Workers AI", async () => {

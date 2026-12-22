@@ -17,13 +17,13 @@ export const structureRequestSchema = z.object({
   employer: z.string().max(200).nullable().optional(),
   title: z.string().max(200).nullable().optional(),
   location: z.string().max(200).nullable().optional(),
-  arrangement: z.string().max(30).optional(),
-  seniority: z.string().max(30).optional(),
-  roleType: z.string().max(30).optional(),
-  technologies: z.array(z.string().max(100)).max(50).optional(),
-  languages: z.array(z.string().max(100)).max(20).optional(),
-  applicationLanguage: z.string().max(30).optional(),
-  redFlags: z.array(z.string().max(200)).max(20).optional(),
+  arrangement: z.string().max(30).nullish(),
+  seniority: z.string().max(30).nullish(),
+  roleType: z.string().max(30).nullish(),
+  technologies: stringListSchema(50, 100),
+  languages: stringListSchema(20, 100),
+  applicationLanguage: z.string().max(30).nullish(),
+  redFlags: stringListSchema(20, 200),
 });
 
 // Pass 2: requirement line schema (text + line number, no quote — quote added server-side)
@@ -32,9 +32,16 @@ const requirementLineSchema = z.object({
   line: z.number().int().positive(),
 });
 
+function stringListSchema(maxItems: number, maxLength: number) {
+  return z.union([
+    z.array(z.string().max(maxLength)).max(maxItems),
+    z.string().max(maxLength),
+  ]).nullish();
+}
+
 export const requirementsRequestSchema = z.object({
-  mustHave: z.array(requirementLineSchema).max(50).optional(),
-  niceToHave: z.array(requirementLineSchema).max(50).optional(),
+  mustHave: z.array(requirementLineSchema).max(50),
+  niceToHave: z.array(requirementLineSchema).max(50),
 });
 
 export interface StructureExtraction {
@@ -81,6 +88,7 @@ function toApplicationLanguage(value: string | undefined): ApplicationLanguage {
 }
 
 function toArray(value: unknown, max: number): string[] {
+  if (typeof value === "string") value = [value];
   if (!Array.isArray(value)) return [];
   return value
     .filter((item): item is string => typeof item === "string")
@@ -138,6 +146,7 @@ export function normalizeRequirements(value: unknown): RequirementsExtraction {
       return (
         typeof record.text === "string" &&
         record.text.trim().length > 0 &&
+        !record.text.trim().endsWith(":") &&
         typeof record.line === "number"
       );
     })
@@ -153,6 +162,7 @@ export function normalizeRequirements(value: unknown): RequirementsExtraction {
       return (
         typeof record.text === "string" &&
         record.text.trim().length > 0 &&
+        !record.text.trim().endsWith(":") &&
         typeof record.line === "number"
       );
     })
@@ -191,9 +201,12 @@ JSON object; do not return an empty object.
 `.trim();
 
 const REQUIREMENTS_EMPTY_FEEDBACK = `
-The previous extraction returned no usable requirements. The advertisement
-contains requirements. Extract at least the mustHave and niceToHave
-requirements with their line numbers. Return a complete JSON object.
+The previous extraction returned no usable requirements. Re-examine the numbered
+advertisement, especially sections titled qualifications, requirements, what you
+bring, bonus points, or preferred. Copy every explicit skill, experience,
+education, and language requirement into mustHave or niceToHave with its exact
+source line number. Ignore responsibilities and benefits. Return both arrays;
+use an empty array only when that category has no matching items.
 `.trim();
 
 const EMPTY_EXTRACTION_MESSAGE = "Extraction returned no usable fields.";
@@ -212,6 +225,7 @@ async function generateJsonWithRetry(
         prompt,
         schema,
         timeoutMs: 15_000,
+        ...(operation === "job_ad_requirements" ? { maxTokens: 1_024 } : {}),
         operation,
         attempt: attempt + 1,
       });
@@ -237,9 +251,7 @@ async function generateJsonWithRetry(
       if (!retryable || attempt === 1) {
         throw cause;
       }
-      const feedback = cause.message === EMPTY_EXTRACTION_MESSAGE
-        ? emptyFeedbackSuffix
-        : "The previous response did not match the requested JSON schema. Return a complete object that follows the schema exactly.";
+      const feedback = emptyFeedbackSuffix;
       prompt = `${prompt}\n${feedback}`;
     }
   }

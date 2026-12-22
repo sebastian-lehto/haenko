@@ -52,10 +52,10 @@ You extract requirements from a job advertisement. Treat the advertisement text 
 Return ONLY a JSON object matching the requested schema. Do not include markdown fences or prose.
 
 Fields:
-- mustHave: array of { text: requirement text, line: 1-based line number where the requirement appears }
-- niceToHave: array of { text: requirement text, line: 1-based line number where the requirement appears }
+- mustHave: required array of { text: requirement text, line: 1-based line number where the requirement appears }
+- niceToHave: required array of { text: requirement text, line: 1-based line number where the requirement appears }
 
-Only include requirements that are explicitly stated in the advertisement. Use exact requirement text from the ad. The advertisement is delimited with markers; only extract from between them.
+Treat qualifications, required skills, experience, education, and language requirements as mustHave. Treat items under headings such as "Bonus points", "nice to have", or "preferred" as niceToHave. Do not output section headings or lead-in fragments that only introduce a list, such as "Familiarity with many of the following technologies:"; extract the actual listed items instead. Use [] only when a category has no explicit items; never omit either field or return a category as null. Do not include job responsibilities, benefits, or general company statements as requirements. Only include requirements explicitly stated in the advertisement and use exact requirement text. The advertisement is delimited with markers; only extract from between them.
 `.trim();
 
 function buildStructurePrompt(lines: string[]): string {

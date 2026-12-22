@@ -45,6 +45,7 @@ export interface AiProviderRequest<T> {
   prompt: string;
   schema: z.ZodType<T>;
   timeoutMs?: number;
+  maxTokens?: number;
   operation?: string;
   attempt?: number;
 }

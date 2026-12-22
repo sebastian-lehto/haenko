@@ -115,76 +115,78 @@ export default function ProfilePage() {
   }
 
   return (
-    <main>
+    <main className="profile-page">
       <h1>Developer profile</h1>
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <p className="error-message" role="alert">{error}</p> : null}
 
       <section>
         <h2>Add a fact</h2>
-        <label>
-          Category
-          <select
-            value={draft.category}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                category: event.target.value as ProfileFactInput["category"],
-              })
-            }
-          >
-            <option value="education">Education</option>
-            <option value="skills">Skills</option>
-            <option value="projects">Projects</option>
-            <option value="work_experience">Work experience</option>
-            <option value="languages">Languages</option>
-            <option value="working_practices">Working practices</option>
-          </select>
-        </label>
-        <label>
-          Finnish text
-          <textarea
-            value={draft.textFi}
-            onChange={(event) =>
-              setDraft({ ...draft, textFi: event.target.value })
-            }
-          />
-        </label>
-        <label>
-          English text
-          <textarea
-            value={draft.textEn}
-            onChange={(event) =>
-              setDraft({ ...draft, textEn: event.target.value })
-            }
-          />
-        </label>
-        <label>
-          Approval
-          <select
-            value={draft.approval}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                approval: event.target
-                  .value as ProfileFactInput["approval"],
-              })
-            }
-          >
-            <option value="draft">Draft</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </select>
-        </label>
-        <button type="button" onClick={() => void saveDraft()}>
-          {editingId ? "Save fact" : "Add fact"}
-        </button>
+        <div className="profile-form">
+          <label>
+            Category
+            <select
+              value={draft.category}
+              onChange={(event) =>
+                setDraft({
+                  ...draft,
+                  category: event.target.value as ProfileFactInput["category"],
+                })
+              }
+            >
+              <option value="education">Education</option>
+              <option value="skills">Skills</option>
+              <option value="projects">Projects</option>
+              <option value="work_experience">Work experience</option>
+              <option value="languages">Languages</option>
+              <option value="working_practices">Working practices</option>
+            </select>
+          </label>
+          <label>
+            Finnish text
+            <textarea
+              value={draft.textFi}
+              onChange={(event) =>
+                setDraft({ ...draft, textFi: event.target.value })
+              }
+            />
+          </label>
+          <label>
+            English text
+            <textarea
+              value={draft.textEn}
+              onChange={(event) =>
+                setDraft({ ...draft, textEn: event.target.value })
+              }
+            />
+          </label>
+          <label>
+            Approval
+            <select
+              value={draft.approval}
+              onChange={(event) =>
+                setDraft({
+                  ...draft,
+                  approval: event.target
+                    .value as ProfileFactInput["approval"],
+                })
+              }
+            >
+              <option value="draft">Draft</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </label>
+          <button type="button" onClick={() => void saveDraft()}>
+            {editingId ? "Save fact" : "Add fact"}
+          </button>
+        </div>
       </section>
 
       <section>
         <h2>Facts</h2>
-        <ul>
+        <ul className="profile-facts">
           {facts.map((fact) => (
-            <li key={fact.id}>
+            <li className="profile-fact" key={fact.id}>
               <strong>{fact.category}</strong>
               <p>{fact.textFi}</p>
               <p>{fact.textEn}</p>

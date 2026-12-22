@@ -1,72 +1,73 @@
 .main {
-  display: flex;
+  display: grid;
+  min-height: 100%;
   flex: 1;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 24px;
-  background:
-    radial-gradient(circle at top left, #dbeafe, transparent 45%),
-    #f8fafc;
+  place-items: center;
+  padding: clamp(1.25rem, 5vw, 4rem);
 }
 
 .panel {
-  width: min(720px, 100%);
-  padding: 48px;
-  border: 1px solid #dbe3ec;
-  border-radius: 20px;
-  background: #ffffff;
-  box-shadow: 0 24px 60px rgb(15 23 42 / 10%);
-}
-
-.panel h1 {
-  margin: 8px 0 16px;
-  color: #0f172a;
-  font-size: clamp(44px, 10vw, 72px);
-  line-height: 1;
-  letter-spacing: -0.04em;
+  width: min(46rem, 100%);
+  padding: clamp(1.5rem, 6vw, 3.75rem);
+  border: 1px solid #2a3949;
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgb(25 36 50 / 96%), rgb(17 25 35 / 96%));
+  box-shadow: 0 30px 90px rgb(0 0 0 / 28%);
 }
 
 .eyebrow {
-  color: #2563eb;
-  font-size: 14px;
+  color: #a9c8ff;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
+.panel h1 {
+  margin: 0.6rem 0 0.75rem;
+  color: #f0f5fb;
+  font-size: clamp(3.5rem, 12vw, 6rem);
+  line-height: 0.98;
+  letter-spacing: -0.07em;
+}
+
 .lead {
-  max-width: 560px;
-  color: #334155;
-  font-size: 22px;
+  max-width: 35rem;
+  color: #c4d0de;
+  font-size: clamp(1.1rem, 3vw, 1.4rem);
   line-height: 1.5;
 }
 
 .status {
-  margin-top: 28px;
-  padding-top: 24px;
-  border-top: 1px solid #e2e8f0;
-  color: #475569;
+  margin-top: 1.75rem;
+  padding: 1rem 1.1rem;
+  border-left: 2px solid #759bd8;
+  border-radius: 0 10px 10px 0;
+  background: #101923;
+  color: #a9b8c8;
+  font-size: 0.9rem;
   line-height: 1.7;
 }
 
-@media (max-width: 600px) {
-  .panel {
-    padding: 32px 24px;
-  }
-}
-
 .button {
-  display: inline-block;
-  margin-top: 20px;
-  padding: 10px 20px;
-  background: #0f172a;
-  color: #ffffff;
-  text-decoration: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  margin-top: 1.5rem;
+  padding: 0.65rem 1.15rem;
+  border: 1px solid #789de0;
+  border-radius: 10px;
+  background: #315590;
+  color: #f5f8ff;
+  font-size: 0.9rem;
+  font-weight: 650;
+  transition: background-color 140ms ease, transform 140ms ease;
 }
 
 .button:hover {
-  background: #1e293b;
+  background: #3c67a7;
+  color: #fff;
 }
+
+.button:active { transform: translateY(1px); }

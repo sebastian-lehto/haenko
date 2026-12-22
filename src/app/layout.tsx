@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { PropsWithChildren } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -21,7 +22,16 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: PropsWithChildren) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
-      <body>{children}</body>
+      <body>
+        <header className="site-header">
+          <Link className="site-brand" href="/">Haenko</Link>
+          <nav aria-label="Main navigation">
+            <Link href="/analyze">Analyze</Link>
+            <Link href="/profile">Profile</Link>
+          </nav>
+        </header>
+        {children}
+      </body>
     </html>
   );
 }

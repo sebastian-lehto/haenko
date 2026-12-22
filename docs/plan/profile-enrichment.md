@@ -1,6 +1,6 @@
 # Profile Enrichment Sources
 
-- Status: FUTURE PLAN
+- Status: INITIAL PUBLIC-GITHUB SUGGESTIONS IMPLEMENTED
 - Date: 2026-12-23
 
 ## Goal
@@ -10,11 +10,11 @@ turn existing work into draft profile facts.
 
 ## Candidate sources
 
-- **GitHub:** With the user's explicit account connection and repository
-  selection, inspect project metadata and source code to suggest skills,
-  project summaries, and evidence of the user's contributions. Treat all
-  suggestions as drafts: repository contents and commit history do not always
-  establish individual ownership or proficiency.
+- **GitHub:** The profile page accepts a public username without GitHub login,
+  lists non-fork public repositories, and lets the user inspect one repository
+  for declared languages and README technology mentions. It offers skill and
+  project suggestions for review. Repository evidence does not establish
+  individual ownership or proficiency.
 - **Previous cover letters:** Let the user provide prior letters and extract
   candidate experience, strengths, motivations, and examples into draft
   facts. Preserve the source text or excerpt so each suggestion can be
@@ -22,7 +22,8 @@ turn existing work into draft profile facts.
 
 ## Safeguards and review
 
-Never add imported suggestions directly as approved facts. Show the user the
-source and proposed wording, distinguish observed evidence from inference, and
-require editing and approval before a suggestion affects matching or future
-letters. Make source access revocable and let the user choose what to import.
+GitHub suggestions open the existing fact editor as drafts. They do not call
+Workers AI, do not request GitHub authorization, and do not become approved
+facts automatically. The user chooses repositories and reviews each proposed
+fact. Public API rate-limit responses are shown to the user. Prior-cover-letter
+import remains a future plan.

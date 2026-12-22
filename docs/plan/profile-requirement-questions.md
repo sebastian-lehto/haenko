@@ -1,6 +1,6 @@
 # Profile Requirement Questions
 
-- Status: FUTURE PLAN
+- Status: IMPLEMENTED
 - Date: 2026-12-22
 
 ## Purpose
@@ -35,10 +35,12 @@ before they affect matching.
 - **Production and distributed work:** Ask about these only when relevant to
   the target role, and keep them unanswered unless the user supplies evidence.
 
-## Design notes
+## Implemented behavior
 
-Present these as optional prompts on the profile page, likely grouped by
-requirement theme. Let the user draft or skip each answer, retain Finnish and
-English text, and require explicit approval before matching uses it. Keep
-answers grounded in the user's own examples and distinguish direct experience,
-project experience, and motivation.
+The profile page presents one grouped skill or working-practice prompt at a
+time, with progress, per-question skip, and group skip. Existing profile facts
+do not remove questions. Answers are saved as drafts and require approval
+before matching uses them. Skill prompts collect a strength rating and
+experience sources; working-practice prompts collect Finnish and English
+examples. The questionnaire deliberately excludes languages, education, work
+experience, and projects.

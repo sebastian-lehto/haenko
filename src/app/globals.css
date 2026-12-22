@@ -354,6 +354,18 @@ main > h1 {
 }
 .profile-rating { border-color: #42638c; color: var(--accent-strong); font-weight: 650; }
 .profile-repository-link { display: inline-block; margin-top: 0.65rem; font-size: 0.83rem; }
+.profile-tools > p,
+.github-import > p { margin: 0.4rem 0 0.9rem; color: var(--muted); font-size: 0.88rem; }
+.profile-questionnaire { margin-top: 1rem; background: #101923; }
+.questionnaire-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.questionnaire-heading span { color: var(--muted); font-size: 0.8rem; }
+.profile-questionnaire progress { width: 100%; height: 0.55rem; margin: 0.65rem 0 1rem; accent-color: var(--accent); }
+.profile-questionnaire h3 { margin-bottom: 0.8rem; font-size: 1rem; }
+.questionnaire-actions,.github-suggestion-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+.github-search { display: flex; align-items: end; gap: 0.7rem; max-width: 42rem; margin: 0.8rem 0; }
+.github-search label { flex: 1; display: grid; gap: 0.3rem; }
+.github-suggestion { margin-top: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-raised); }
+.github-suggestion h3 { margin-bottom: 0.4rem; }
 .profile-form > div button + button { margin-left: 0.5rem; }
 .profile-form-hint { color: var(--muted); font-size: 0.8rem; }
 .profile-facts { display: grid; gap: 0.8rem; list-style: none; padding: 0; }

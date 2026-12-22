@@ -148,7 +148,14 @@ class FakeProvider implements AiProvider {
 describe("generateLetter", () => {
   it("generates a letter in the detected language", async () => {
     const provider = new FakeProvider({
-      letter: "Hyvä hakemus, osaan Reactia.",
+      greeting: "Hei,",
+      paragraphs: [
+        "Haen ohjelmistokehittäjän tehtävään ja opiskelen tietojenkäsittelytiedettä.",
+        "Olen käyttänyt Reactia omissa ohjelmistoprojekteissani.",
+        "Olen toteuttanut käyttöliittymiä ja testannut niitä.",
+        "Tiimiprojektit ovat opettaneet minulle yhteistyötä.",
+        "Kerron mielelläni lisää kokemuksestani. Kiitos ajastanne.",
+      ],
       language: "fi",
     });
     const input: CoverLetterInput = { analysis: baseAnalysis };

@@ -1,9 +1,9 @@
 # Cloudflare Free-Tier Implementation Plan
 
-- Status: IN PROGRESS
+- Status: COMPLETE (historical Phase 0 and foundation plan)
 - Date: 2026-12-19
-- Scope: Phase 0 feasibility proof, followed by a minimal local-only
-  foundation deployment
+- Scope: Phase 0 feasibility proof and initial foundation deployment. Current
+  product work is tracked in the other plans under `docs/plan/`.
 
 ## Objective
 
@@ -190,7 +190,7 @@ Current CI implementation:
 - `npm run build`
 - `npm run build:vinext`
 
-## Current progress
+## Completion record
 
 Completed on 2026-12-19:
 
@@ -203,13 +203,10 @@ Completed on 2026-12-19:
 - Test Worker deployed at
   `https://haenko.sebastian-lehto.workers.dev`.
 
-Remaining work:
-
-- Add the job-ad intake, extraction, gate, matching, scoring, ATS, and
-  cover-letter pipeline.
-- Complete the culture/preferences UI and configuration versioning.
-- Add protected-route tests and final security/privacy review.
-- Add rollback and kill-switch documentation.
+The job-ad intake, extraction, gates, matching, scoring, ATS keyword
+recommendations, profile editor, and cover-letter pipeline have since been
+implemented. Their current code and product follow-up plans supersede the
+remaining-work list from this original plan.
 
 ## Exit criteria
 

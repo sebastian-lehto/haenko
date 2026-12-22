@@ -1,12 +1,23 @@
 # Haenko
 
-Private, single-owner job-ad evaluation assistant. The application now has a
-live test deployment, owner-only Google sign-in, D1 persistence, and an
-editable profile editor.
+Haenko helps evaluate pasted job advertisements against an approved profile.
+It extracts requirements, estimates fit, suggests relevant ATS keywords, and
+can draft an editable cover letter.
+
+## Stack
+
+- Next.js application built for Cloudflare Workers with vinext
+- Workers AI for extraction, matching support, and cover-letter drafts
+- D1 for profile facts, preferences, and quota accounting
+- Owner-only Google authentication
+
+The app is designed around the Cloudflare Workers Free plan and a private,
+single-owner profile. Analysis text and generated letters are not stored as
+history. Profile facts are persisted in D1.
 
 ## Development
 
-Use the Node version in `.nvmrc`:
+Use the Node version from `.nvmrc`:
 
 ```bash
 nvm use
@@ -14,10 +25,7 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. `GET /api/health` returns a content-free status
-response.
-
-To run the Cloudflare-compatible vinext development server:
+Open `http://localhost:3000`. To run the Cloudflare-compatible vinext server:
 
 ```bash
 npm run dev:vinext
@@ -29,30 +37,20 @@ npm run dev:vinext
 npm run check
 ```
 
-This generates Cloudflare binding types, runs lint, TypeScript checking,
-Vitest, both production builds, and the production-dependency audit.
-
-For the Workers production build:
+This generates Cloudflare types, runs lint, builds, type checks, tests, and
+checks production dependencies. To build the Workers app directly:
 
 ```bash
 npm run build:vinext
 ```
 
-The server-only Workers AI adapter is available for the Phase 0 evaluation
-runner. D1 migrations are in `migrations/`; the quota concurrency and profile
-schema tests run with the local Vitest suite.
+## Project notes
 
-## Current feasibility decision
-
-The selected strict-zero candidate is Cloudflare Workers AI on the Workers
-Free plan, hosted on Cloudflare Workers with `vinext`.
-
-See:
-
-- [Cloudflare free-tier feasibility report](docs/feasibility/cloudflare-free-tier.md)
-- [Cloudflare free-tier implementation plan](docs/plan/cloudflare-free-tier.md)
-
-The test Worker is deployed at
-`https://haenko.sebastian-lehto.workers.dev`. Live Google sign-in and profile
-editor behavior have been manually verified. A final application phase remains
-for the analysis pipeline, culture/gates, ATS, and letter generation.
+- D1 migrations are in `migrations/`.
+- The Cloudflare free-tier feasibility decision and supporting evidence are in
+  [`docs/feasibility/cloudflare-free-tier.md`](docs/feasibility/cloudflare-free-tier.md).
+- Active product plans are in `docs/plan/`.
+- `Coding_Agent_Implementation_Specification.md` and
+  `Human_Readable_Project_Plan.docx` are the original project planning
+  documents; current implementation details are maintained in this README and
+  the ADRs.

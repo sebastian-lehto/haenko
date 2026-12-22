@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { connection } from "next/server";
 import { requireOwner } from "../../../../server/auth/require-owner";
 
 type PublicRepository = {
@@ -29,12 +30,15 @@ async function githubJson<T>(url: string): Promise<T> {
 }
 
 export async function GET(request: Request) {
+  await connection();
+  // Read request-specific input before importing the Workers-only binding so
+  // Next does not execute this handler during static prerendering.
+  const params = new URL(request.url).searchParams;
   const { env } = await import("cloudflare:workers");
   if (!(await requireOwner(request, env))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const params = new URL(request.url).searchParams;
   const username = params.get("username")?.trim() ?? "";
   const repository = params.get("repository")?.trim();
   if (!/^[A-Za-z0-9-]{1,39}$/.test(username)) {

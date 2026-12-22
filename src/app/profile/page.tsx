@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Dispatch, SetStateAction } from "react";
+import { ProfileQuestionnaire } from "./profile-questionnaire";
 
 import type {
   ProfileFact,
@@ -112,6 +113,9 @@ function FactEditor({
 }) {
   const metadata = draft.structuredMetadata;
   const selectedSources = metadataStringArray(metadata, "experienceSources");
+  const [technologiesDraft, setTechnologiesDraft] = useState(
+    metadataStringArray(metadata, "personalTechnologies").join(", "),
+  );
 
   function updateMetadata(key: string, value: unknown) {
     setDraft((current) => ({
@@ -361,8 +365,9 @@ function FactEditor({
           <label>
             Technologies you personally used (comma-separated)
             <input
-              value={metadataStringArray(metadata, "personalTechnologies").join(", ")}
-              onChange={(event) => updateProjectTechnologies(event.target.value)}
+              value={technologiesDraft}
+              onChange={(event) => setTechnologiesDraft(event.target.value)}
+              onBlur={() => updateProjectTechnologies(technologiesDraft)}
               placeholder="React, TypeScript, PostgreSQL"
             />
           </label>
@@ -474,6 +479,12 @@ export default function ProfilePage() {
   const [draft, setDraft] = useState<ProfileFactInput>(emptyFact);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [questionnaireOpen, setQuestionnaireOpen] = useState(false);
+  const [githubUsername, setGithubUsername] = useState("");
+  const [githubRepos, setGithubRepos] = useState<Array<{ name: string; description: string | null; language: string | null; html_url: string }>>([]);
+  const [githubProject, setGithubProject] = useState<{ name: string; url: string; summary: string; technologies: string[] } | null>(null);
+  const [githubError, setGithubError] = useState<string | null>(null);
+  const [githubBusy, setGithubBusy] = useState(false);
 
   async function loadFacts() {
     const response = await fetch("/api/profile");
@@ -487,6 +498,47 @@ export default function ProfilePage() {
     }
     const data = (await response.json()) as { facts: ProfileFact[] };
     setFacts(data.facts);
+  }
+
+  async function saveQuestionnaireFact(fact: ProfileFactInput) {
+    const response = await fetch("/api/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fact),
+    });
+    if (!response.ok) throw new Error("Could not save this draft fact.");
+    await loadFacts();
+  }
+
+  async function loadGithubRepositories() {
+    setGithubBusy(true);
+    setGithubError(null);
+    setGithubProject(null);
+    try {
+      const response = await fetch(`/api/profile/github?username=${encodeURIComponent(githubUsername)}`);
+      const payload = await response.json() as { repositories?: typeof githubRepos; error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Could not load GitHub repositories.");
+      setGithubRepos(payload.repositories ?? []);
+    } catch (cause) {
+      setGithubError(cause instanceof Error ? cause.message : "GitHub import failed.");
+    } finally {
+      setGithubBusy(false);
+    }
+  }
+
+  async function inspectGithubRepository(repository: string) {
+    setGithubBusy(true);
+    setGithubError(null);
+    try {
+      const response = await fetch(`/api/profile/github?username=${encodeURIComponent(githubUsername)}&repository=${encodeURIComponent(repository)}`);
+      const payload = await response.json() as { project?: NonNullable<typeof githubProject>; error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Could not inspect repository.");
+      setGithubProject(payload.project ?? null);
+    } catch (cause) {
+      setGithubError(cause instanceof Error ? cause.message : "GitHub import failed.");
+    } finally {
+      setGithubBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -690,10 +742,32 @@ export default function ProfilePage() {
       <h1>Developer profile</h1>
       {error ? <p className="error-message" role="alert">{error}</p> : null}
 
+      <section className="profile-category profile-tools">
+        <h2>Build your profile</h2>
+        <p>Answer one prompt at a time. Answers are saved as drafts; existing facts are included too.</p>
+        <button type="button" onClick={() => setQuestionnaireOpen((open) => !open)}>
+          {questionnaireOpen ? "Close questionnaire" : "Start profile questionnaire"}
+        </button>
+        {questionnaireOpen ? <ProfileQuestionnaire onSave={saveQuestionnaireFact} onClose={() => setQuestionnaireOpen(false)} /> : null}
+      </section>
+
+      <details className="profile-category github-import">
+        <summary>Suggest facts from a public GitHub profile</summary>
+        <p>No GitHub login is used. Public repository metadata, languages, and README text are inspected. Suggestions stay drafts until you review them.</p>
+        <div className="github-search">
+          <label>GitHub username<input value={githubUsername} onChange={(event) => setGithubUsername(event.target.value)} placeholder="username" /></label>
+          <button type="button" disabled={githubBusy || !githubUsername.trim()} onClick={() => void loadGithubRepositories()}>{githubBusy ? "Loading…" : "Find public repositories"}</button>
+        </div>
+        {githubError ? <p className="error-message" role="alert">{githubError}</p> : null}
+        {githubRepos.length ? <label>Choose a repository<select defaultValue="" onChange={(event) => { if (event.target.value) void inspectGithubRepository(event.target.value); }}><option value="">Select repository</option>{githubRepos.map((repo) => <option key={repo.name} value={repo.name}>{repo.name}{repo.language ? ` · ${repo.language}` : ""}</option>)}</select></label> : null}
+        {githubProject ? <div className="github-suggestion"><h3>{githubProject.name}</h3><p>{githubProject.summary || "No project summary found."}</p><p>Candidate technologies: {githubProject.technologies.join(", ") || "None detected"}</p><div className="github-suggestion-actions">{githubProject.technologies.map((technology) => <button key={technology} type="button" onClick={() => { setDraft({ ...emptyFact, category: "skills", textFi: technology, textEn: technology, structuredMetadata: { skillName: technology, experienceSources: [] } }); document.getElementById("add-profile-fact")?.setAttribute("open", ""); }}>Review {technology} skill</button>)}<button type="button" onClick={() => { setDraft({ ...emptyFact, category: "projects", textFi: githubProject.summary, textEn: githubProject.summary, structuredMetadata: { projectName: githubProject.name, descriptionFi: githubProject.summary, descriptionEn: githubProject.summary, personalTechnologies: githubProject.technologies, repositoryUrl: githubProject.url } }); document.getElementById("add-profile-fact")?.setAttribute("open", ""); }}>Review project suggestion</button></div></div> : null}
+      </details>
+
       {editingId === null ? (
-        <details className="profile-category profile-add-category">
+        <details id="add-profile-fact" className="profile-category profile-add-category">
           <summary>Add a fact</summary>
           <FactEditor
+            key={`${draft.category}:${metadataString(draft.structuredMetadata, "projectName")}:${metadataStringArray(draft.structuredMetadata, "personalTechnologies").join(",")}`}
             draft={draft}
             setDraft={setDraft}
             onSave={() => void saveDraft()}

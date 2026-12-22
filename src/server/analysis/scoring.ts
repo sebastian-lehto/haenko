@@ -12,9 +12,9 @@ import type {
 import { DEFAULT_SCORING_CONFIG } from "./types";
 
 const TECH_ALIASES: Record<string, string[]> = {
+  "react native": ["react native", "react-native", "expo"],
   react: ["react", "react.js"],
   nextjs: ["next.js", "nextjs", "next"],
-  "react native": ["react native", "react-native", "expo"],
   node: ["node.js", "nodejs", "node", "express"],
   python: ["python", "fastapi", "django"],
   java: ["java", "spring"],
@@ -53,11 +53,25 @@ export function canonicalTechnology(text: string): string | null {
   const normalized = normalizeText(text);
   for (const [canonical, aliases] of Object.entries(TECH_ALIASES)) {
     const candidates = [canonical, ...aliases];
-    if (candidates.some((alias) => normalized.includes(normalizeText(alias)))) {
+    if (candidates.some((alias) => containsTerm(normalized, alias))) {
       return canonical;
     }
   }
   return null;
+}
+
+function containsTerm(text: string, term: string): boolean {
+  const normalizedText = ` ${normalizeText(text)} `;
+  const normalizedTerm = normalizeText(term);
+  return normalizedTerm.length > 0 && normalizedText.includes(` ${normalizedTerm} `);
+}
+
+function explicitlyNegates(text: string, term: string): boolean {
+  return text.split(/[.;\n]/).some((clause) => {
+    const normalized = normalizeText(clause);
+    return /^(no|not|without|never|lack|lacks|lacking)\b/.test(normalized) &&
+      containsTerm(normalized, term);
+  });
 }
 
 function factKeywords(fact: ProfileFactRef): string[] {
@@ -87,8 +101,15 @@ function creditForFact(
   const factText = normalizeText(`${fact.textFi} ${fact.textEn}`);
   const keywords = factKeywords(fact);
 
+  if (
+    reqCanon &&
+    [fact.textFi, fact.textEn].some((text) => explicitlyNegates(text, reqCanon))
+  ) {
+    return { credit: "missing", related: false };
+  }
+
   const directMatch = keywords.some((k) =>
-    reqCanon ? k.includes(normalizeText(reqCanon)) : false,
+    reqCanon ? containsTerm(k, reqCanon) : false,
   ) || factText.includes(normalizeText(requirementText));
 
   if (directMatch) {
@@ -117,6 +138,307 @@ function creditForFact(
   return { credit: "missing", related: false };
 }
 
+interface RequirementMatch {
+  credit: MatchCredit;
+  fact: ProfileFactRef | null;
+  explanation: string;
+}
+
+function bestFactMatch(
+  requirementText: string,
+  facts: ProfileFactRef[],
+): RequirementMatch | null {
+  const matches = facts
+    .map((fact) => ({ fact, result: creditForFact(fact, requirementText) }))
+    .filter(({ result }) => result.credit !== "missing")
+    .sort((a, b) => creditRank(b.result.credit) - creditRank(a.result.credit));
+  const best = matches[0];
+  if (!best) return null;
+  return {
+    credit: best.result.credit,
+    fact: best.fact,
+    explanation: best.result.related
+      ? `Related experience supports "${requirementText}" indirectly.`
+      : `Approved fact supports "${requirementText}".`,
+  };
+}
+
+function factsWithTechnology(
+  facts: ProfileFactRef[],
+  technology: string,
+): ProfileFactRef[] {
+  return facts.filter((fact) =>
+    factKeywords(fact).some((keyword) => containsTerm(keyword, technology)) &&
+    ![fact.textFi, fact.textEn].some((text) => explicitlyNegates(text, technology)),
+  );
+}
+
+function distinctProjectFacts(facts: ProfileFactRef[]): ProfileFactRef[] {
+  const seen = new Set<string>();
+  return facts.filter((fact) => {
+    const metadataId = fact.structuredMetadata?.projectId;
+    const metadataName = fact.structuredMetadata?.project;
+    const label = fact.textEn.match(/^([^:]{2,80}):/)?.[1];
+    const key = normalizeText(
+      (typeof metadataId === "string" && metadataId) ||
+        (typeof metadataName === "string" && metadataName) ||
+        label ||
+        fact.id,
+    );
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function matchTechnology(
+  requirementText: string,
+  facts: ProfileFactRef[],
+): RequirementMatch | null {
+  const technology = canonicalTechnology(requirementText);
+  if (!technology) return null;
+
+  const matchingFacts = factsWithTechnology(facts, technology);
+  if (matchingFacts.length === 0) return null;
+
+  const professionalFact = matchingFacts.find((fact) =>
+    fact.experienceType === "paid_software" || fact.skillLevel === "professional",
+  );
+  if (professionalFact) {
+    return {
+      credit: "met",
+      fact: professionalFact,
+      explanation: `Approved professional experience supports "${requirementText}".`,
+    };
+  }
+
+  const skillFact = matchingFacts.find((fact) => fact.category === "skills");
+  const projectFacts = distinctProjectFacts(
+    matchingFacts.filter((fact) => fact.category === "projects"),
+  );
+  if (projectFacts.length >= 2 || (skillFact && projectFacts.length >= 1)) {
+    return {
+      credit: "met",
+      fact: skillFact ?? projectFacts[0] ?? null,
+      explanation: `The skill is listed in the profile and supported by ${projectFacts.length} approved project${projectFacts.length === 1 ? "" : "s"}.`,
+    };
+  }
+
+  return {
+    credit: "partial",
+    fact: matchingFacts[0] ?? null,
+    explanation: `Approved project-level evidence supports "${requirementText}".`,
+  };
+}
+
+function matchLanguageRequirement(
+  requirementText: string,
+  facts: ProfileFactRef[],
+): RequirementMatch | null {
+  const languages = ["finnish", "english", "swedish", "german", "french", "spanish"]
+    .filter((language) => containsTerm(requirementText, language));
+  if (languages.length === 0) return null;
+
+  const matchedFacts = languages.map((language) =>
+    facts.find((fact) =>
+      fact.category === "languages" &&
+      [fact.textFi, fact.textEn].some((text) => containsTerm(text, language)),
+    ),
+  );
+  const supportedFacts = matchedFacts.filter(
+    (fact): fact is ProfileFactRef => fact !== undefined,
+  );
+  if (supportedFacts.length === 0) return null;
+
+  const asksForGoodLevel = /\b(good|excellent|fluent|proficient)\b/i.test(requirementText);
+  const qualityTerms = ["native", "excellent", "fluent", "proficient", "good", "erinomainen", "äidinkieli"];
+  const allAtRequiredLevel = matchedFacts.every((fact) =>
+    fact !== undefined &&
+    (!asksForGoodLevel || [fact.textFi, fact.textEn].some((text) =>
+      qualityTerms.some((term) => containsTerm(text, term)),
+    )),
+  );
+
+  return {
+    credit: allAtRequiredLevel ? "met" : "partial",
+    fact: supportedFacts[0] ?? null,
+    explanation: allAtRequiredLevel
+      ? `Approved language facts support the required ${languages.join(" and ")} level.`
+      : `Approved language facts support some or all of ${languages.join(" and ")}, but the requested proficiency level is not fully stated.`,
+  };
+}
+
+function matchSemanticRequirement(
+  requirementText: string,
+  facts: ProfileFactRef[],
+): RequirementMatch | null {
+  const normalized = normalizeText(requirementText);
+
+  if (/\b(bachelor|b sc|degree|kandidaatti)\b/.test(normalized)) {
+    const degree = facts.find((fact) =>
+      fact.category === "education" &&
+      [fact.textFi, fact.textEn].some((text) =>
+        /bachelor|b sc|computer science|tietojenkäsittelytieteen kandidaatti|kandidaatti/i.test(text),
+      ),
+    );
+    if (degree) {
+      return {
+        credit: "met",
+        fact: degree,
+        explanation: "The approved computer science bachelor's degree meets this education requirement.",
+      };
+    }
+  }
+
+  if (/independent|independently|autonom|itsenäinen/.test(normalized)) {
+    const fact = facts.find((candidate) =>
+      candidate.category === "working_practices" &&
+      [candidate.textFi, candidate.textEn].some((text) =>
+        /independent|autonom|itsenäinen/i.test(text),
+      ),
+    );
+    if (fact) {
+      return {
+        credit: "met",
+        fact,
+        explanation: "The approved working-practices fact explicitly mentions independent work.",
+      };
+    }
+  }
+
+  if (/programming fundamentals|logical thinking|programming basics/.test(normalized)) {
+    const degree = facts.find((fact) =>
+      fact.category === "education" &&
+      [fact.textFi, fact.textEn].some((text) =>
+        /computer science|tietojenkäsittelytieteen kandidaatti|kandidaatti/i.test(text),
+      ),
+    );
+    if (degree) {
+      return {
+        credit: "met",
+        fact: degree,
+        explanation: "The approved computer science degree supports programming fundamentals.",
+      };
+    }
+  }
+
+  if (/curiosity|motivation|willingness to learn|learn new/.test(normalized)) {
+    const study = facts.find((fact) =>
+      fact.category === "education" &&
+      [fact.textFi, fact.textEn].some((text) => /studies|opint|expected graduation|2027/i.test(text)),
+    );
+    if (study) {
+      return {
+        credit: "partial",
+        fact: study,
+        explanation: "Ongoing master's studies support continued learning, though motivation is not claimed as a profile fact.",
+      };
+    }
+  }
+
+  if (/attention to detail|keen eye for detail|well functioning product features/.test(normalized)) {
+    const fact = facts.find((candidate) =>
+      [candidate.textFi, candidate.textEn].some((text) =>
+        /attention to detail|keen eye for detail|product quality|laatu|yksityiskoht/i.test(text),
+      ),
+    );
+    if (fact) {
+      return {
+        credit: "met",
+        fact,
+        explanation: "An approved profile fact explicitly supports attention to detail and product quality.",
+      };
+    }
+  }
+
+  if (/automating busywork|fixing problems at the root|root cause/.test(normalized)) {
+    const fact = facts.find((candidate) =>
+      [candidate.textFi, candidate.textEn].some((text) =>
+        /automating|automation|root cause|underlying problem|juurisyy|automatiso/i.test(text),
+      ),
+    );
+    if (fact) {
+      return {
+        credit: "met",
+        fact,
+        explanation: "An approved profile fact supports automation and root-cause problem solving.",
+      };
+    }
+  }
+
+  if (/team oriented|team-oriented|distributed teams|team environment/.test(normalized)) {
+    const fact = facts.find((candidate) =>
+      candidate.category === "working_practices" &&
+      [candidate.textFi, candidate.textEn].some((text) =>
+        /team|tiimi|scrum|retrospective|daily meeting/i.test(text),
+      ),
+    );
+    if (fact) {
+      return {
+        credit: "partial",
+        fact,
+        explanation: "Approved team-project and collaboration evidence is present; distributed-team experience is not claimed.",
+      };
+    }
+  }
+
+  if (/personal or school projects|projects you can show/.test(normalized)) {
+    const project = facts.find((fact) => fact.category === "projects");
+    if (project) {
+      return {
+        credit: "partial",
+        fact: project,
+        explanation: "The profile includes approved personal and team projects; public portfolio links are not recorded.",
+      };
+    }
+  }
+
+  if (/\b\d+\+? years?\b/.test(normalized) && /work experience|fullstack/.test(normalized)) {
+    const reactFacts = factsWithTechnology(facts, "react");
+    const backendFacts = ["java", "node", "python"].flatMap((tech) =>
+      factsWithTechnology(facts, tech),
+    );
+    if (reactFacts.length > 0 && backendFacts.length > 0) {
+      return {
+        credit: "partial",
+        fact: reactFacts[0] ?? null,
+        explanation: "Relevant frontend and backend project skills are present, but the profile does not establish the required years of fullstack employment.",
+      };
+    }
+  }
+
+  if (/git/.test(normalized) && /ci|continuous integration|cicd/.test(normalized)) {
+    const gitFacts = factsWithTechnology(facts, "git");
+    const ciFacts = facts.filter((fact) =>
+      [fact.textFi, fact.textEn].some((text) =>
+        /github actions|continuous integration|\bci\b|\bcicd\b/i.test(text),
+      ),
+    );
+    if (gitFacts.length > 0 && ciFacts.length > 0) {
+      return {
+        credit: "met",
+        fact: gitFacts[0] ?? ciFacts[0] ?? null,
+        explanation: "Approved Git and CI evidence is present across the skills and project facts.",
+      };
+    }
+  }
+
+  if (/ai agents|prompt engineering|ai assisted|ai tools/.test(normalized)) {
+    const fact = facts.find((candidate) =>
+      [candidate.textFi, candidate.textEn].some((text) => /\bai\b|agent|tekoäly/i.test(text)),
+    );
+    if (fact) {
+      return {
+        credit: "partial",
+        fact,
+        explanation: "An approved AI-agent project supports this, but regular use of AI-assisted development tools is not explicitly recorded.",
+      };
+    }
+  }
+
+  return null;
+}
+
 export function matchRequirements(
   ad: ExtractedAd,
   profileFacts: ProfileFactRef[],
@@ -128,31 +450,14 @@ export function matchRequirements(
   ];
 
   return allRequirements.map((requirement) => {
-    let best: { credit: MatchCredit; fact: ProfileFactRef | null; explanation: string } = {
-      credit: "missing",
-      fact: null,
-      explanation: "No matching approved profile fact found.",
-    };
-
-    for (const fact of approvedFacts) {
-      const result = creditForFact(fact, requirement.text);
-      const rank = creditRank(result.credit);
-      if (rank > creditRank(best.credit)) {
-        best = {
-          credit: result.credit,
-          fact,
-          explanation: result.credit === "missing"
-            ? `No approved fact supports "${requirement.text}".`
-            : result.related
-              ? `Related experience supports "${requirement.text}" indirectly.`
-              : `Approved fact supports "${requirement.text}".`,
-        };
-      }
-    }
-
-    if (best.credit === "missing") {
-      best.explanation = `No approved profile fact supports "${requirement.text}".`;
-    }
+    const best = matchLanguageRequirement(requirement.text, approvedFacts) ??
+      matchSemanticRequirement(requirement.text, approvedFacts) ??
+      matchTechnology(requirement.text, approvedFacts) ??
+      bestFactMatch(requirement.text, approvedFacts) ?? {
+        credit: "missing" as const,
+        fact: null,
+        explanation: `No approved profile fact supports "${requirement.text}".`,
+      };
 
     return {
       requirement,

@@ -52,14 +52,45 @@ describe("model output schemas", () => {
     expect(normalizeStructure({ title: "Developer" }).arrangement).toBe("unclear");
   });
 
-  it("accepts an omitted empty requirement category and strips item extras", () => {
+  it("normalizes a single string in a simple string-list field", () => {
+    expect(
+      structureRequestSchema.parse({
+        technologies: "React",
+        languages: "English",
+        redFlags: "Unpaid trial task",
+      }),
+    ).toEqual({
+      technologies: "React",
+      languages: "English",
+      redFlags: "Unpaid trial task",
+    });
+    expect(normalizeStructure({ technologies: "React" }).technologies).toEqual([
+      "React",
+    ]);
+  });
+
+  it("requires both requirement arrays and strips item extras", () => {
     expect(
       requirementsRequestSchema.parse({
         mustHave: [{ text: "React", line: 2, confidence: 0.9 }],
+        niceToHave: [],
       }),
-    ).toEqual({ mustHave: [{ text: "React", line: 2 }] });
+    ).toEqual({
+      mustHave: [{ text: "React", line: 2 }],
+      niceToHave: [],
+    });
     expect(normalizeRequirements({ mustHave: [{ text: "React", line: 2 }] })).toEqual({
       mustHave: [{ text: "React", line: 2 }],
+      niceToHave: [],
+    });
+  });
+
+  it("requires both requirement categories to be arrays", () => {
+    expect(requirementsRequestSchema.safeParse({ mustHave: null }).success).toBe(false);
+    expect(requirementsRequestSchema.safeParse({ mustHave: [], niceToHave: null }).success)
+      .toBe(false);
+    expect(requirementsRequestSchema.parse({ mustHave: [], niceToHave: [] })).toEqual({
+      mustHave: [],
       niceToHave: [],
     });
   });
@@ -85,6 +116,18 @@ describe("normalizeRequirements", () => {
     const result = normalizeRequirements("not an object");
     expect(result.mustHave).toEqual([]);
     expect(result.niceToHave).toEqual([]);
+  });
+
+  it("drops colon-terminated technology list introductions", () => {
+    expect(
+      normalizeRequirements({
+        mustHave: [
+          { text: "Familiarity with many of the following technologies:", line: 4 },
+          { text: "React", line: 5 },
+        ],
+        niceToHave: [],
+      }).mustHave,
+    ).toEqual([{ text: "React", line: 5 }]);
   });
 });
 
@@ -226,7 +269,7 @@ class FlakyProvider implements AiProvider {
 class MalformedProvider implements AiProvider {
   calls = 0;
 
-  async generateJson<T>(_request: AiProviderRequest<T>): Promise<T> {
+  async generateJson<T>(): Promise<T> {
     this.calls += 1;
     const failure = new ProviderFailure(
       "MALFORMED_OUTPUT",
@@ -243,7 +286,7 @@ class StructureThenRequirementsProvider implements AiProvider {
     private readonly requirements: unknown,
   ) {}
 
-  async generateJson<T>(_request: AiProviderRequest<T>): Promise<T> {
+  async generateJson<T>(): Promise<T> {
     this.calls += 1;
     if (this.calls === 1) {
       return this.structure as T;
@@ -279,7 +322,7 @@ describe("extractStructure retry", () => {
 
   it("throws when structure stays empty after retries", async () => {
     class AlwaysEmptyProvider implements AiProvider {
-      async generateJson<T>(_request: AiProviderRequest<T>): Promise<T> {
+      async generateJson<T>(): Promise<T> {
         return {} as T;
       }
     }
@@ -298,11 +341,38 @@ describe("extractRequirements retry", () => {
 
     const result = await extractRequirements(provider, "prompt");
     expect(result.mustHave).toEqual([{ text: "React", line: 1 }]);
+    expect(provider.requests.map((request) => request.maxTokens)).toEqual([
+      1024,
+      1024,
+    ]);
+  });
+
+  it("does not retry a requirements schema mismatch", async () => {
+    class SchemaMismatchProvider implements AiProvider {
+      calls = 0;
+
+      async generateJson<T>(): Promise<T> {
+        this.calls += 1;
+        throw new ProviderFailure(
+          "MALFORMED_OUTPUT",
+          "Workers AI returned output that did not match the required schema.",
+          undefined,
+          { stage: "output_schema", operation: "job_ad_requirements" },
+        );
+      }
+    }
+
+    const provider = new SchemaMismatchProvider();
+    await expect(extractRequirements(provider, "numbered ad")).rejects.toMatchObject({
+      stage: "output_schema",
+      operation: "job_ad_requirements",
+    });
+    expect(provider.calls).toBe(1);
   });
 
   it("throws when requirements stay empty after retries", async () => {
     class AlwaysEmptyProvider implements AiProvider {
-      async generateJson<T>(_request: AiProviderRequest<T>): Promise<T> {
+      async generateJson<T>(): Promise<T> {
         return {} as T;
       }
     }

@@ -94,6 +94,56 @@ export class D1ProfileFacts {
     return this.list(userId);
   }
 
+  async seedMissing(
+    userId: string,
+    seeds: ReadonlyArray<readonly [id: string, fact: ProfileFactInput]>,
+  ): Promise<ProfileFact[]> {
+    const existingIds = new Set((await this.list(userId)).map((fact) => fact.id));
+    for (const [seedId, fact] of seeds) {
+      const id = `${userId}-profile-${seedId}`;
+      if (existingIds.has(id)) continue;
+      const now = new Date().toISOString();
+      await this.database
+        .prepare(
+          `
+            INSERT OR IGNORE INTO profile_facts (
+              id,
+              user_id,
+              category,
+              text_fi,
+              text_en,
+              approval,
+              skill_level,
+              experience_type,
+              ownership,
+              language_review,
+              structured_metadata,
+              created_at,
+              updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `,
+        )
+        .bind(
+          id,
+          userId,
+          fact.category,
+          fact.textFi,
+          fact.textEn,
+          fact.approval,
+          fact.skillLevel,
+          fact.experienceType,
+          fact.ownership,
+          "current",
+          JSON.stringify(fact.structuredMetadata),
+          now,
+          now,
+        )
+        .run();
+      existingIds.add(id);
+    }
+    return this.list(userId);
+  }
+
   async create(
     userId: string,
     id: string,

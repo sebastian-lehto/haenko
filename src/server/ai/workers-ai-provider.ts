@@ -19,6 +19,7 @@ const requestSchema = z
   .object({
     prompt: z.string().min(1).max(110_000),
     timeoutMs: z.number().int().positive().max(30_000).optional(),
+    maxTokens: z.number().int().positive().max(4096).optional(),
   })
   .strict();
 
@@ -72,19 +73,55 @@ function stripMarkdownFences(text: string): string {
   return text.replace(/^```(?:json)?\s*/, "").replace(/```\s*$/, "").trim();
 }
 
-function safeIssues(error: z.ZodError): Array<Record<string, unknown>> {
-  return error.issues.slice(0, 8).map((issue) => ({
-    code: issue.code,
-    path: issue.path.map((part) => {
-      if (typeof part === "number") return part;
-      return typeof part === "string" && /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(part)
-        ? part
-        : "[other]";
-    }),
-    ...(issue.code === "unrecognized_keys"
-      ? { extraKeyCount: issue.keys.length }
-      : {}),
-  }));
+function valueAtPath(value: unknown, path: PropertyKey[]): unknown {
+  let current = value;
+  for (const part of path) {
+    if (current === null || typeof current !== "object") return undefined;
+    const key = String(part);
+    if (!Object.hasOwn(current, key)) return undefined;
+    current = (current as Record<string, unknown>)[key];
+  }
+  return current;
+}
+
+function valueType(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
+
+function safeIssues(
+  error: z.ZodError,
+  input?: unknown,
+): Array<Record<string, unknown>> {
+  return error.issues.slice(0, 8).map((issue) => {
+    const received = valueAtPath(input, issue.path);
+    return {
+      code: issue.code,
+      path: issue.path.map((part) => {
+        if (typeof part === "number") return part;
+        return typeof part === "string" && /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(part)
+          ? part
+          : "[other]";
+      }),
+      ...(issue.code === "unrecognized_keys"
+        ? { extraKeyCount: issue.keys.length }
+        : {}),
+      ...(issue.code === "invalid_type"
+        ? {
+            expected: issue.expected,
+            receivedType: valueType(received),
+            ...(typeof received === "string"
+              ? {
+                  receivedLength: received.length,
+                  receivedPreview: received.slice(0, 300),
+                  receivedPreviewTruncated: received.length > 300,
+                }
+              : {}),
+          }
+        : {}),
+    };
+  });
 }
 
 function outputShape(value: unknown): Record<string, unknown> {
@@ -130,7 +167,10 @@ function logOutputFailure(args: {
     ...(args.parsedOutput === undefined ? {} : { parsedOutput: outputShape(args.parsedOutput) }),
     ...(args.issues === undefined
       ? {}
-      : { issueCount: args.issues.issues.length, issues: safeIssues(args.issues) }),
+      : {
+          issueCount: args.issues.issues.length,
+          issues: safeIssues(args.issues, args.parsedOutput ?? args.response),
+        }),
     ...(args.parsePosition === undefined ? {} : { parsePosition: args.parsePosition }),
   });
 }
@@ -186,12 +226,14 @@ export function createWorkersAiProvider(
       prompt,
       schema,
       timeoutMs: requestTimeoutMs,
+      maxTokens: requestMaxTokens,
       operation: requestOperation,
       attempt: requestAttempt,
     }: AiProviderRequest<T>): Promise<T> {
       const request = requestSchema.safeParse({
         prompt,
         timeoutMs: requestTimeoutMs,
+        maxTokens: requestMaxTokens,
       });
 
       if (!request.success) {
@@ -258,7 +300,13 @@ export function createWorkersAiProvider(
                   content: prompt,
                 },
               ],
-              response_format: { type: "json_object" },
+              ...(request.data.maxTokens === undefined
+                ? {}
+                : { max_tokens: request.data.maxTokens }),
+              response_format: {
+                type: "json_schema",
+                json_schema: z.toJSONSchema(schema, { target: "draft-07" }),
+              },
             },
             { signal: controller.signal },
           ),

@@ -150,4 +150,30 @@ describe("D1 profile facts", () => {
       languageReview: "needs_review",
     });
   });
+
+  it("adds approved profile polish facts once to a non-empty profile", async () => {
+    const database = await miniflare.getD1Database("DB");
+    const repository = new D1ProfileFacts(database);
+    const baseFact = {
+      category: "skills" as const,
+      textFi: "React",
+      textEn: "React",
+      approval: "approved" as const,
+      skillLevel: "project" as const,
+      experienceType: "personal_project" as const,
+      ownership: "mine" as const,
+      structuredMetadata: {},
+    };
+    await repository.create("owner", "owner-polish-base", baseFact);
+
+    const first = await repository.seedMissing("owner", [
+      ["automation", { ...baseFact, textFi: "Automaatio", textEn: "Automation" }],
+    ]);
+    const second = await repository.seedMissing("owner", [
+      ["automation", { ...baseFact, textFi: "Automaatio", textEn: "Automation" }],
+    ]);
+
+    expect(first.filter((fact) => fact.textEn === "Automation")).toHaveLength(1);
+    expect(second.filter((fact) => fact.textEn === "Automation")).toHaveLength(1);
+  });
 });

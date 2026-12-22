@@ -8,6 +8,7 @@ import {
 } from "../../../server/ai/workers-ai-provider";
 import { D1NeuronQuota } from "../../../server/quota/d1-quota";
 import { D1ProfileFacts } from "../../../server/profile/d1-profile-facts";
+import { PROFILE_POLISH_SEED } from "../../../server/profile/profile-seed";
 import { D1EligibilityGates } from "../../../server/gates/d1-eligibility-gates";
 import { runAnalysis } from "../../../server/analysis/pipeline";
 import { requireOwner } from "../../../server/auth/require-owner";
@@ -37,7 +38,7 @@ async function buildDependencies(
   const ai = env.AI as unknown;
 
   const profileRepository = new D1ProfileFacts(database);
-  const facts = await profileRepository.list(userId);
+  const facts = await profileRepository.seedMissing(userId, PROFILE_POLISH_SEED);
 
   const gatesRepository = new D1EligibilityGates(database);
   const gateConfig = await gatesRepository.seedIfEmpty(userId);

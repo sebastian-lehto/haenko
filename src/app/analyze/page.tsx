@@ -458,7 +458,9 @@ export default function AnalyzePage() {
                 />
               </label>
 
-              {letterResult?.needsChoice && letterLanguage === "ask" && (
+              {(result.extracted.applicationLanguage === "unclear" ||
+                result.extracted.applicationLanguage === "mixed") &&
+                letterLanguage === "ask" && (
                 <p className="text-xs text-amber-700 dark:text-amber-400">
                   Could not detect the advertisement language. Please choose Finnish or English.
                 </p>
@@ -468,7 +470,9 @@ export default function AnalyzePage() {
                 type="button"
                 disabled={
                   letterLoading ||
-                  (letterResult?.needsChoice && letterLanguage === "ask")
+                  ((result.extracted.applicationLanguage === "unclear" ||
+                    result.extracted.applicationLanguage === "mixed") &&
+                    letterLanguage === "ask")
                 }
                 onClick={handleGenerateLetter}
                 className="btn-primary disabled:opacity-50 text-xs"

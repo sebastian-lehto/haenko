@@ -61,6 +61,13 @@ textarea {
   font: inherit;
 }
 
+input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  min-height: 1rem;
+  accent-color: var(--accent);
+}
+
 button,
 select,
 textarea {
@@ -280,10 +287,22 @@ main > h1 {
   gap: 1rem;
 }
 .profile-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.profile-core-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.profile-page > .profile-category .profile-facts {
+.profile-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(17rem, 0.9fr) minmax(0, 1.55fr);
+  align-items: start;
+  gap: 1rem;
+}
+.profile-detail-column { display: grid; gap: 1rem; }
+.profile-detail-column > .profile-category { margin-top: 1.25rem; }
+.profile-detail-column > .profile-category:last-child .profile-facts {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
 }
+.profile-skill-category .profile-facts { gap: 0.45rem; }
+.profile-skill-category .profile-fact { padding: 0.65rem 0.8rem; font-size: 0.86rem; }
+.profile-skill-category .profile-fact strong { margin-bottom: 0.25rem; font-size: 0.82rem; }
+.profile-skill-category .profile-fact p + p { margin-top: 0.2rem; }
+.profile-skill-category .profile-fact small { margin: 0.35rem 0; }
 .profile-empty {
   padding: 0.8rem;
   border: 1px dashed #354657;
@@ -301,7 +320,42 @@ main > h1 {
   font-size: 0.88rem;
   font-weight: 550;
 }
+.profile-source-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.profile-source-options legend { padding: 0 0.35rem; color: #cbd6e2; font-size: 0.88rem; font-weight: 550; }
+.profile-form .profile-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--foreground);
+  font-size: 0.85rem;
+  font-weight: 450;
+}
+.profile-fact-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.5rem; }
+.profile-tag,
+.profile-rating {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.55rem;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid #35495e;
+  border-radius: 999px;
+  background: #111a24;
+  color: #c4d2e0;
+  font-size: 0.73rem;
+  line-height: 1.35;
+}
+.profile-rating { border-color: #42638c; color: var(--accent-strong); font-weight: 650; }
+.profile-repository-link { display: inline-block; margin-top: 0.65rem; font-size: 0.83rem; }
 .profile-form > div button + button { margin-left: 0.5rem; }
+.profile-form-hint { color: var(--muted); font-size: 0.8rem; }
 .profile-facts { display: grid; gap: 0.8rem; list-style: none; padding: 0; }
 .profile-fact {
   padding: 1rem;
@@ -333,9 +387,10 @@ main > h1 {
 
 @media (max-width: 820px) {
   .profile-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-workspace-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 620px) {
   .profile-summary-grid,
-  .profile-core-grid { grid-template-columns: minmax(0, 1fr); }
+  .profile-workspace-grid { grid-template-columns: minmax(0, 1fr); }
 }

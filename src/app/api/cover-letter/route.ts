@@ -7,7 +7,10 @@ import {
 } from "../../../server/ai/workers-ai-provider";
 import { D1NeuronQuota } from "../../../server/quota/d1-quota";
 import { D1ProfileFacts } from "../../../server/profile/d1-profile-facts";
-import { generateLetter } from "../../../server/letter/letter";
+import {
+  CoverLetterLanguageChoiceRequired,
+  generateLetter,
+} from "../../../server/letter/letter";
 import { requireOwner } from "../../../server/auth/require-owner";
 import { coverLetterInputSchema } from "../../../server/letter/letter";
 
@@ -79,6 +82,12 @@ export async function POST(request: Request) {
   try {
     result = await generateLetter(provider, profileFacts, parsed.data);
   } catch (error) {
+    if (error instanceof CoverLetterLanguageChoiceRequired) {
+      return NextResponse.json(
+        { error: error.message, needsChoice: true, version: env.VERSION },
+        { status: 400 },
+      );
+    }
     if (error instanceof ProviderFailure) {
       const status =
         error.code === "QUOTA_EXCEEDED"

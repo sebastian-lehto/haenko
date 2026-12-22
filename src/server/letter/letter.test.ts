@@ -41,14 +41,14 @@ const baseAnalysis: AnalysisResult = {
     mustHave: [
       {
         text: "React",
-        category: "must-have",
+        category: "must-have" as const,
         evidence: { line: 1, quote: "React" },
       },
     ],
     niceToHave: [],
     technologies: ["React"],
     languages: ["Finnish"],
-    applicationLanguage: "unclear",
+    applicationLanguage: "fi",
     redFlags: [],
   },
   gates: [],
@@ -78,13 +78,30 @@ describe("selectLanguage", () => {
     expect(selectLanguage(baseAnalysis.extracted, "fi").language).toBe("fi");
   });
 
-  it("detects Finnish from ad content", () => {
-    const ad = { ...baseAnalysis.extracted, location: "Helsinki" };
+  it("uses the extracted ad language even when the location is Helsinki", () => {
+    const ad = {
+      ...baseAnalysis.extracted,
+      location: "Helsinki",
+      applicationLanguage: "en" as const,
+    };
+    expect(selectLanguage(ad, undefined).language).toBe("en");
+  });
+
+  it("detects Finnish from Finnish requirement wording", () => {
+    const ad = {
+      ...baseAnalysis.extracted,
+      applicationLanguage: "unclear" as const,
+      mustHave: [{
+        text: "Haen ohjelmistokehittäjän tehtävään ja etsimme osaamista",
+        category: "must-have" as const,
+        evidence: { line: 1, quote: "Haen ohjelmistokehittäjän tehtävään" },
+      }],
+    };
     expect(selectLanguage(ad, undefined).language).toBe("fi");
   });
 
   it("flags unclear language for user choice", () => {
-    const ad = { ...baseAnalysis.extracted, location: "Tokyo" };
+    const ad = { ...baseAnalysis.extracted, applicationLanguage: "unclear" as const, location: "Tokyo" };
     const result = selectLanguage(ad, undefined);
     expect(result.needsChoice).toBe(true);
   });

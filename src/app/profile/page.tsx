@@ -8,6 +8,11 @@ import type {
   ProfileFact,
   ProfileFactInput,
 } from "@/server/profile/profile-fact";
+import {
+  EDUCATION_LEVELS,
+  LANGUAGE_LEVELS,
+  SKILL_EXPERIENCE_SOURCES,
+} from "@/server/profile/profile-fact";
 
 const emptyFact: ProfileFactInput = {
   category: "skills",
@@ -26,11 +31,71 @@ const profileSections = {
     { category: "work_experience", title: "Work experience" },
     { category: "languages", title: "Languages" },
   ],
-  core: [
-    { category: "skills", title: "Skills" },
-    { category: "working_practices", title: "Working practices" },
-  ],
 } as const;
+
+function metadataString(metadata: Record<string, unknown>, key: string): string {
+  return typeof metadata[key] === "string" ? metadata[key] : "";
+}
+
+function metadataStringArray(metadata: Record<string, unknown>, key: string): string[] {
+  const value = metadata[key];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+const experienceSourceLabels = {
+  studies: "Studies",
+  team_projects: "Team projects",
+  personal_projects: "Personal projects",
+  work_experience: "Real work experience",
+  self_learning: "Self-directed learning",
+} as const;
+
+function safeRepositoryUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function editorValidationError(draft: ProfileFactInput): string | null {
+  const metadata = draft.structuredMetadata;
+  if (draft.category === "skills") {
+    if (
+      typeof metadata.skillStrength !== "number" ||
+      !Number.isInteger(metadata.skillStrength) ||
+      metadata.skillStrength < 1 ||
+      metadata.skillStrength > 10
+    ) {
+      return "Choose a perceived strength from 1 to 10.";
+    }
+    if (metadataStringArray(metadata, "experienceSources").length === 0) {
+      return "Select at least one experience source.";
+    }
+  }
+  if (draft.category === "projects") {
+    if (!metadataString(metadata, "projectName").trim()) return "Enter a project name.";
+    if (!metadataString(metadata, "descriptionFi").trim()) return "Enter the Finnish description.";
+    if (!metadataString(metadata, "descriptionEn").trim()) return "Enter the English description.";
+    const repositoryUrl = metadataString(metadata, "repositoryUrl").trim();
+    if (repositoryUrl && !safeRepositoryUrl(repositoryUrl)) return "Enter a valid HTTP or HTTPS repository link.";
+  }
+  if (draft.category === "education") {
+    if (!metadataString(metadata, "institution").trim()) return "Enter an institution.";
+    if (!metadataString(metadata, "educationLevel")) return "Choose an education level.";
+  }
+  if (draft.category === "languages") {
+    if (!metadataString(metadata, "languageName").trim()) return "Enter a language.";
+    if (!metadataString(metadata, "languageLevel")) return "Choose a proficiency level.";
+  }
+  if (!draft.textFi.trim() || !draft.textEn.trim()) {
+    return "Complete the Finnish and English text fields.";
+  }
+  return null;
+}
 
 function FactEditor({
   draft,
@@ -45,6 +110,161 @@ function FactEditor({
   onCancel?: () => void;
   editing: boolean;
 }) {
+  const metadata = draft.structuredMetadata;
+  const selectedSources = metadataStringArray(metadata, "experienceSources");
+
+  function updateMetadata(key: string, value: unknown) {
+    setDraft((current) => ({
+      ...current,
+      structuredMetadata: { ...current.structuredMetadata, [key]: value },
+    }));
+  }
+
+  function updateSkillName(value: string) {
+    setDraft((current) => ({
+      ...current,
+      textFi: value,
+      textEn: value,
+      structuredMetadata: {
+        ...current.structuredMetadata,
+        skillName: value,
+      },
+    }));
+  }
+
+  function updateSkillSources(sources: string[]) {
+    const experienceType = sources.includes("work_experience")
+      ? "paid_other"
+      : sources.includes("team_projects")
+        ? "team_project"
+        : sources.includes("personal_projects")
+          ? "personal_project"
+          : sources.includes("studies")
+            ? "studies"
+            : null;
+    const skillLevel = sources.includes("work_experience")
+      ? "professional"
+      : sources.includes("team_projects") || sources.includes("personal_projects")
+        ? "project"
+        : sources.includes("studies")
+          ? "coursework"
+          : "exposure";
+
+    setDraft((current) => ({
+      ...current,
+      experienceType,
+      skillLevel,
+      structuredMetadata: {
+        ...current.structuredMetadata,
+        experienceSources: sources,
+      },
+    }));
+  }
+
+  function updateEducation(institution: string, level: string) {
+    const text = [level, institution].filter(Boolean).join(" — ");
+    setDraft((current) => ({
+      ...current,
+      textFi: text,
+      textEn: text,
+      structuredMetadata: {
+        ...current.structuredMetadata,
+        institution,
+        educationLevel: level,
+      },
+    }));
+  }
+
+  function updateLanguage(name: string, level: string) {
+    const text = [name, level].filter(Boolean).join(": ");
+    setDraft((current) => ({
+      ...current,
+      textFi: text,
+      textEn: text,
+      structuredMetadata: {
+        ...current.structuredMetadata,
+        languageName: name,
+        languageLevel: level,
+      },
+    }));
+  }
+
+  function updateProjectField(key: string, value: string) {
+    setDraft((current) => {
+      const nextMetadata = {
+        ...current.structuredMetadata,
+        descriptionFi:
+          typeof current.structuredMetadata.descriptionFi === "string"
+            ? current.structuredMetadata.descriptionFi
+            : current.textFi,
+        descriptionEn:
+          typeof current.structuredMetadata.descriptionEn === "string"
+            ? current.structuredMetadata.descriptionEn
+            : current.textEn,
+        [key]: value,
+      };
+      const projectName = metadataString(nextMetadata, "projectName");
+      const descriptionFi = metadataString(nextMetadata, "descriptionFi");
+      const descriptionEn = metadataString(nextMetadata, "descriptionEn");
+      const technologies = metadataStringArray(nextMetadata, "personalTechnologies");
+      const technologyLine = technologies.length
+        ? `Technologies personally used: ${technologies.join(", ")}`
+        : "";
+      const prefix = projectName ? `${projectName}. ` : "";
+
+      return {
+        ...current,
+        textFi: [prefix + descriptionFi, technologyLine].filter(Boolean).join(" "),
+        textEn: [prefix + descriptionEn, technologyLine].filter(Boolean).join(" "),
+        structuredMetadata: nextMetadata,
+      };
+    });
+  }
+
+  function updateProjectTechnologies(value: string) {
+    const technologies = value
+      .split(",")
+      .map((technology) => technology.trim())
+      .filter(Boolean);
+    setDraft((current) => {
+      const nextMetadata = {
+        ...current.structuredMetadata,
+        descriptionFi:
+          typeof current.structuredMetadata.descriptionFi === "string"
+            ? current.structuredMetadata.descriptionFi
+            : current.textFi,
+        descriptionEn:
+          typeof current.structuredMetadata.descriptionEn === "string"
+            ? current.structuredMetadata.descriptionEn
+            : current.textEn,
+        personalTechnologies: technologies,
+      };
+      const projectName = metadataString(nextMetadata, "projectName");
+      const descriptionFi = metadataString(nextMetadata, "descriptionFi");
+      const descriptionEn = metadataString(nextMetadata, "descriptionEn");
+      const technologyLine = technologies.length
+        ? `Technologies personally used: ${technologies.join(", ")}`
+        : "";
+      const prefix = projectName ? `${projectName}. ` : "";
+
+      return {
+        ...current,
+        textFi: [prefix + descriptionFi, technologyLine].filter(Boolean).join(" "),
+        textEn: [prefix + descriptionEn, technologyLine].filter(Boolean).join(" "),
+        structuredMetadata: nextMetadata,
+      };
+    });
+  }
+
+  const projectName = metadataString(metadata, "projectName");
+  const projectDescriptionFi = typeof metadata.descriptionFi === "string"
+    ? metadata.descriptionFi
+    : draft.textFi;
+  const projectDescriptionEn = typeof metadata.descriptionEn === "string"
+    ? metadata.descriptionEn
+    : draft.textEn;
+  const validationError = editorValidationError(draft);
+
   return (
     <div className="profile-form">
       <label>
@@ -55,6 +275,10 @@ function FactEditor({
             setDraft((current) => ({
               ...current,
               category: event.target.value as ProfileFactInput["category"],
+              skillLevel: null,
+              experienceType: null,
+              ownership: null,
+              structuredMetadata: {},
             }))
           }
         >
@@ -66,24 +290,153 @@ function FactEditor({
           <option value="working_practices">Working practices</option>
         </select>
       </label>
-      <label>
-        Finnish text
-        <textarea
-          value={draft.textFi}
-          onChange={(event) =>
-            setDraft((current) => ({ ...current, textFi: event.target.value }))
-          }
-        />
-      </label>
-      <label>
-        English text
-        <textarea
-          value={draft.textEn}
-          onChange={(event) =>
-            setDraft((current) => ({ ...current, textEn: event.target.value }))
-          }
-        />
-      </label>
+      {draft.category === "skills" ? (
+        <>
+          <label>
+            Skill or technology
+            <input
+              value={metadataString(metadata, "skillName") || draft.textFi}
+              onChange={(event) => updateSkillName(event.target.value)}
+              placeholder="For example React or SQL"
+            />
+          </label>
+          <label>
+            Perceived strength: {typeof metadata.skillStrength === "number" ? metadata.skillStrength : "not rated"}/10
+            <select
+              value={typeof metadata.skillStrength === "number" ? String(metadata.skillStrength) : ""}
+              onChange={(event) => updateMetadata("skillStrength", Number(event.target.value))}
+            >
+              <option value="" disabled>Choose 1–10</option>
+              {Array.from({ length: 10 }, (_, index) => index + 1).map((level) => (
+                <option key={level} value={level}>{level}</option>
+              ))}
+            </select>
+          </label>
+          <fieldset className="profile-source-options">
+            <legend>Experience comes from</legend>
+            {SKILL_EXPERIENCE_SOURCES.map((source) => {
+              return (
+                <label className="profile-checkbox" key={source}>
+                  <input
+                    type="checkbox"
+                    checked={selectedSources.includes(source)}
+                    onChange={(event) =>
+                      updateSkillSources(
+                        event.target.checked
+                          ? [...selectedSources, source]
+                          : selectedSources.filter((item) => item !== source),
+                      )
+                    }
+                  />
+                  {experienceSourceLabels[source]}
+                </label>
+              );
+            })}
+          </fieldset>
+        </>
+      ) : null}
+      {draft.category === "projects" ? (
+        <>
+          <label>
+            Project name
+            <input
+              value={projectName}
+              onChange={(event) => updateProjectField("projectName", event.target.value)}
+            />
+          </label>
+          <label>
+            Description (Finnish)
+            <textarea
+              value={projectDescriptionFi}
+              onChange={(event) => updateProjectField("descriptionFi", event.target.value)}
+            />
+          </label>
+          <label>
+            Description (English)
+            <textarea
+              value={projectDescriptionEn}
+              onChange={(event) => updateProjectField("descriptionEn", event.target.value)}
+            />
+          </label>
+          <label>
+            Technologies you personally used (comma-separated)
+            <input
+              value={metadataStringArray(metadata, "personalTechnologies").join(", ")}
+              onChange={(event) => updateProjectTechnologies(event.target.value)}
+              placeholder="React, TypeScript, PostgreSQL"
+            />
+          </label>
+          <label>
+            Repository link (optional)
+            <input
+              type="url"
+              value={metadataString(metadata, "repositoryUrl")}
+              onChange={(event) => updateProjectField("repositoryUrl", event.target.value)}
+              placeholder="https://github.com/..."
+            />
+          </label>
+        </>
+      ) : null}
+      {draft.category === "education" ? (
+        <>
+          <label>
+            Institution
+            <input
+              value={metadataString(metadata, "institution") || draft.textFi}
+              onChange={(event) => updateEducation(event.target.value, metadataString(metadata, "educationLevel"))}
+            />
+          </label>
+          <label>
+            Education level
+            <select
+              value={metadataString(metadata, "educationLevel")}
+              onChange={(event) => updateEducation(metadataString(metadata, "institution") || draft.textFi, event.target.value)}
+            >
+              <option value="">Choose a level</option>
+              {EDUCATION_LEVELS.map((level) => <option key={level}>{level}</option>)}
+            </select>
+          </label>
+        </>
+      ) : null}
+      {draft.category === "languages" ? (
+        <>
+          <label>
+            Language
+            <input
+              value={metadataString(metadata, "languageName") || draft.textFi.split(":")[0]}
+              onChange={(event) => updateLanguage(event.target.value, metadataString(metadata, "languageLevel"))}
+            />
+          </label>
+          <label>
+            Proficiency
+            <select
+              value={metadataString(metadata, "languageLevel")}
+              onChange={(event) => updateLanguage(metadataString(metadata, "languageName") || draft.textFi.split(":")[0], event.target.value)}
+            >
+              <option value="">Choose a level</option>
+              {LANGUAGE_LEVELS.map((level) => <option key={level}>{level}</option>)}
+            </select>
+          </label>
+        </>
+      ) : null}
+      {draft.category === "working_practices" || draft.category === "work_experience" ? (
+        <>
+          <label>
+            Finnish text
+            <textarea
+              value={draft.textFi}
+              onChange={(event) => setDraft((current) => ({ ...current, textFi: event.target.value }))}
+            />
+          </label>
+          <label>
+            English text
+            <textarea
+              value={draft.textEn}
+              onChange={(event) => setDraft((current) => ({ ...current, textEn: event.target.value }))}
+            />
+          </label>
+        </>
+      ) : null}
       <label>
         Approval
         <select
@@ -101,7 +454,7 @@ function FactEditor({
         </select>
       </label>
       <div>
-        <button type="button" onClick={onSave}>
+        <button type="button" onClick={onSave} disabled={validationError !== null}>
           {editing ? "Save fact" : "Add fact"}
         </button>
         {onCancel ? (
@@ -110,6 +463,7 @@ function FactEditor({
           </button>
         ) : null}
       </div>
+      {validationError ? <p className="profile-form-hint">{validationError}</p> : null}
     </div>
   );
 }
@@ -232,9 +586,72 @@ export default function ProfilePage() {
           </>
         ) : (
           <>
-            <strong>{fact.category.replaceAll("_", " ")}</strong>
-            <p>{fact.textFi}</p>
-            <p>{fact.textEn}</p>
+            {fact.category === "skills" ? (
+              <>
+                <strong>{metadataString(fact.structuredMetadata, "skillName") || fact.textFi}</strong>
+                <div className="profile-fact-meta">
+                  <span className="profile-rating">
+                    Strength {typeof fact.structuredMetadata.skillStrength === "number"
+                      ? `${fact.structuredMetadata.skillStrength}/10`
+                      : "not rated"}
+                  </span>
+                  {metadataStringArray(fact.structuredMetadata, "experienceSources").map((source) => (
+                    <span className="profile-tag" key={source}>
+                      {experienceSourceLabels[source as keyof typeof experienceSourceLabels] ?? source}
+                    </span>
+                  ))}
+                </div>
+              </>
+            ) : null}
+            {fact.category === "projects" ? (
+              <>
+                <strong>{metadataString(fact.structuredMetadata, "projectName") || "Project"}</strong>
+                <p>{metadataString(fact.structuredMetadata, "descriptionFi") || fact.textFi}</p>
+                <p>{metadataString(fact.structuredMetadata, "descriptionEn") || fact.textEn}</p>
+                {metadataStringArray(fact.structuredMetadata, "personalTechnologies").length > 0 ? (
+                  <div className="profile-fact-meta" aria-label="Technologies personally used">
+                    {metadataStringArray(fact.structuredMetadata, "personalTechnologies").map((technology) => (
+                      <span className="profile-tag" key={technology}>{technology}</span>
+                    ))}
+                  </div>
+                ) : null}
+                {safeRepositoryUrl(metadataString(fact.structuredMetadata, "repositoryUrl")) ? (
+                  <a
+                    className="profile-repository-link"
+                    href={safeRepositoryUrl(metadataString(fact.structuredMetadata, "repositoryUrl")) ?? undefined}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    View repository
+                  </a>
+                ) : null}
+              </>
+            ) : null}
+            {fact.category === "education" ? (
+              <>
+                <strong>{metadataString(fact.structuredMetadata, "institution") || fact.textFi}</strong>
+                {metadataString(fact.structuredMetadata, "educationLevel") ? (
+                  <p>{metadataString(fact.structuredMetadata, "educationLevel")}</p>
+                ) : null}
+              </>
+            ) : null}
+            {fact.category === "languages" ? (
+              <>
+                <strong>
+                  {metadataString(fact.structuredMetadata, "languageName") || fact.textFi.split(":")[0]}
+                </strong>
+                <p>
+                  {metadataString(fact.structuredMetadata, "languageLevel") || fact.textFi.split(":").slice(1).join(":").trim()}
+                </p>
+              </>
+            ) : null}
+            {fact.category === "working_practices" || fact.category === "work_experience" ? (
+              <>
+                <strong>{fact.category.replaceAll("_", " ")}</strong>
+                <p>{fact.textFi}</p>
+                <p>{fact.textEn}</p>
+              </>
+            ) : null}
             <small>
               {fact.approval} · {fact.languageReview}
             </small>
@@ -252,8 +669,10 @@ export default function ProfilePage() {
 
   function renderCategory(category: ProfileFact["category"], title: string) {
     const categoryFacts = facts.filter((fact) => fact.category === category);
+    const categoryClass =
+      category === "skills" ? "profile-category profile-skill-category" : "profile-category";
     return (
-      <section className="profile-category" key={category}>
+      <section className={categoryClass} key={category}>
         <h2>{title}</h2>
         <ul className="profile-facts">
           {categoryFacts.length > 0 ? (
@@ -271,12 +690,6 @@ export default function ProfilePage() {
       <h1>Developer profile</h1>
       {error ? <p className="error-message" role="alert">{error}</p> : null}
 
-      <div className="profile-summary-grid">
-        {profileSections.summary.map(({ category, title }) =>
-          renderCategory(category, title),
-        )}
-      </div>
-
       {editingId === null ? (
         <details className="profile-category profile-add-category">
           <summary>Add a fact</summary>
@@ -289,13 +702,19 @@ export default function ProfilePage() {
         </details>
       ) : null}
 
-      <div className="profile-core-grid">
-        {profileSections.core.map(({ category, title }) =>
+      <div className="profile-summary-grid">
+        {profileSections.summary.map(({ category, title }) =>
           renderCategory(category, title),
         )}
       </div>
 
-      {renderCategory("projects", "Projects")}
+      <div className="profile-workspace-grid">
+        {renderCategory("skills", "Skills")}
+        <div className="profile-detail-column">
+          {renderCategory("working_practices", "Working practices")}
+          {renderCategory("projects", "Projects")}
+        </div>
+      </div>
     </main>
   );
 }

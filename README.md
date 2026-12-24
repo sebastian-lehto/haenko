@@ -12,8 +12,9 @@ can draft an editable cover letter.
 - Owner-only Google authentication
 
 The app is designed around the Cloudflare Workers Free plan and a private,
-single-owner profile. Analysis text and generated letters are not stored as
-history. Profile facts are persisted in D1.
+single-owner profile. Profile facts are persisted in D1. Analyses and letters
+are not currently saved as application history; saved applications are a
+planned feature.
 
 ## Development
 
@@ -50,6 +51,9 @@ npm run build:vinext
 - The Cloudflare free-tier feasibility decision and supporting evidence are in
   [`docs/feasibility/cloudflare-free-tier.md`](docs/feasibility/cloudflare-free-tier.md).
 - Active product plans are in `docs/plan/`.
+- The current roadmap covers configurable job-family questionnaires, profile
+  presentation, saved applications, technical requirement matching, and
+  permitted job-ad discovery. See the individual plans in `docs/plan/`.
 - `Coding_Agent_Implementation_Specification.md` and
   `Human_Readable_Project_Plan.docx` are the original project planning
   documents; current implementation details are maintained in this README and

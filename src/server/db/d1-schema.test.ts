@@ -11,6 +11,10 @@ const authSchemaSql = readFileSync(
   new URL("../../../migrations/0003_auth_schema.sql", import.meta.url),
   "utf8",
 ).replaceAll("\r", "");
+const applicationsSchemaSql = readFileSync(
+  new URL("../../../migrations/0004_saved_applications.sql", import.meta.url),
+  "utf8",
+).replaceAll("\r", "");
 
 describe("D1 application schema", () => {
   let miniflare: Miniflare;
@@ -53,6 +57,7 @@ describe("D1 application schema", () => {
     const database = await miniflare.getD1Database("DB");
     await database.prepare(schemaSql).run();
     await database.prepare(authSchemaSql).run();
+    await database.prepare(applicationsSchemaSql).run();
   });
 
   afterAll(async () => {
@@ -79,6 +84,7 @@ describe("D1 application schema", () => {
       "eligibility_gates",
       "preferences",
       "profile_facts",
+      "saved_applications",
       "sessions",
       "usage_ledger",
       "users",

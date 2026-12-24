@@ -27,6 +27,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
           <Link className="site-brand" href="/">Haenko</Link>
           <nav aria-label="Main navigation">
             <Link href="/analyze">Analyze</Link>
+            <Link href="/applications">Applications</Link>
             <Link href="/profile">Profile</Link>
           </nav>
         </header>

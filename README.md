@@ -12,9 +12,9 @@ can draft an editable cover letter.
 - Owner-only Google authentication
 
 The app is designed around the Cloudflare Workers Free plan and a private,
-single-owner profile. Profile facts are persisted in D1. Analyses and letters
-are not currently saved as application history; saved applications are a
-planned feature.
+single-owner profile. Profile facts and saved application records are
+persisted in D1. Analyses and letters are saved only when the owner chooses
+to keep them as an application.
 
 ## Development
 

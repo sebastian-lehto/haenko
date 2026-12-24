@@ -77,6 +77,11 @@ export default function AnalyzePage() {
   const [letterLoading, setLetterLoading] = useState(false);
   const [motivation, setMotivation] = useState("");
   const [letterLanguage, setLetterLanguage] = useState<"fi" | "en" | "ask">("ask");
+  const [saveApplicationOpen, setSaveApplicationOpen] = useState(false);
+  const [saveApplicationUrl, setSaveApplicationUrl] = useState("");
+  const [saveApplicationLoading, setSaveApplicationLoading] = useState(false);
+  const [saveApplicationError, setSaveApplicationError] = useState<string | null>(null);
+  const [saveApplicationNotice, setSaveApplicationNotice] = useState<string | null>(null);
 
   const maxChars = 30_000;
 
@@ -97,6 +102,9 @@ export default function AnalyzePage() {
     event.preventDefault();
     setError(null);
     setResult(null);
+    setLetterResult(null);
+    setLetterDraft("");
+    setSaveApplicationNotice(null);
     setLoading(true);
 
     try {
@@ -195,6 +203,35 @@ export default function AnalyzePage() {
       setLetterLoading(false);
     }
   }, [result, motivation, letterLanguage]);
+
+  const handleSaveApplication = useCallback(async () => {
+    if (!result) return;
+    setSaveApplicationLoading(true);
+    setSaveApplicationError(null);
+    try {
+      const response = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayTitle: result.extracted.title?.trim() || result.extracted.employer?.trim() || "Saved application",
+          jobAdUrl: saveApplicationUrl.trim() || null,
+          advertisementText: adText,
+          analysis: result,
+          coverLetter: letterResult && letterDraft.trim() ? letterDraft : null,
+          coverLetterLanguage: letterResult && letterDraft.trim() ? letterResult.language : null,
+        }),
+      });
+      const payload = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Could not save this application.");
+      setSaveApplicationOpen(false);
+      setSaveApplicationUrl("");
+      setSaveApplicationNotice("Application saved. You can reopen it from Saved applications.");
+    } catch (cause) {
+      setSaveApplicationError(cause instanceof Error ? cause.message : "Could not save this application.");
+    } finally {
+      setSaveApplicationLoading(false);
+    }
+  }, [adText, letterDraft, letterResult, result, saveApplicationUrl]);
 
   const verdictColor = (verdict: Verdict) => {
     switch (verdict) {
@@ -527,6 +564,24 @@ export default function AnalyzePage() {
               )}
             </section>
           )}
+          <section className="save-application-panel">
+            <h3 className="text-sm font-medium">Keep this result</h3>
+            <p className="text-xs text-muted-foreground">Save the pasted ad, analysis, ATS recommendations, and current letter draft together.</p>
+            <button type="button" className="btn-primary text-xs" onClick={() => { setSaveApplicationError(null); setSaveApplicationOpen(true); }}>Save as application</button>
+            {saveApplicationNotice ? <p className="application-notice" role="status">{saveApplicationNotice} <a href="/applications">Open saved applications</a></p> : null}
+            {saveApplicationOpen ? (
+              <div className="application-save-dialog" role="dialog" aria-modal="true" aria-labelledby="save-application-title">
+                <h3 id="save-application-title">Save application</h3>
+                <p>Keep this analysis and any current cover letter with an optional link to the original job ad.</p>
+                <label>Job-ad URL (optional)<input type="url" value={saveApplicationUrl} onChange={(event) => setSaveApplicationUrl(event.target.value)} placeholder="https://…" /></label>
+                {saveApplicationError ? <p className="error-message" role="alert">{saveApplicationError}</p> : null}
+                <div className="application-actions">
+                  <button type="button" disabled={saveApplicationLoading} onClick={() => void handleSaveApplication()}>{saveApplicationLoading ? "Saving…" : "Save application"}</button>
+                  <button type="button" disabled={saveApplicationLoading} onClick={() => setSaveApplicationOpen(false)}>Cancel</button>
+                </div>
+              </div>
+            ) : null}
+          </section>
         </section>
       )}
     </main>

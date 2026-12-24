@@ -778,7 +778,13 @@ export default function ProfilePage() {
         <button type="button" onClick={() => setQuestionnaireOpen((open) => !open)}>
           {questionnaireOpen ? "Close questionnaire" : "Start profile questionnaire"}
         </button>
-        {questionnaireOpen ? <ProfileQuestionnaire onSave={saveQuestionnaireFact} onClose={() => setQuestionnaireOpen(false)} /> : null}
+        {questionnaireOpen ? <ProfileQuestionnaire
+          onSave={saveQuestionnaireFact}
+          onClose={() => setQuestionnaireOpen(false)}
+          existingSkills={facts
+            .filter((fact) => fact.category === "skills")
+            .map((fact) => metadataString(fact.structuredMetadata, "skillName") || fact.textFi)}
+        /> : null}
       </section>
 
       <details className="profile-category github-import">

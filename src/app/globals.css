@@ -370,6 +370,14 @@ main > h1 {
 .questionnaire-heading span { color: var(--muted); font-size: 0.8rem; }
 .profile-questionnaire progress { width: 100%; height: 0.55rem; margin: 0.65rem 0 1rem; accent-color: var(--accent); }
 .profile-questionnaire h3 { margin-bottom: 0.8rem; font-size: 1rem; }
+.questionnaire-description { margin: 0 0 0.7rem; color: var(--muted); font-size: 0.85rem; }
+.questionnaire-skill-group { display: grid; gap: 0.45rem; max-height: 27rem; overflow: auto; margin: 0.7rem 0 1rem; padding: 0.8rem; border: 1px solid var(--border); border-radius: 10px; }
+.questionnaire-skill-group legend { padding: 0 0.3rem; color: #cbd6e2; font-size: 0.83rem; font-weight: 600; }
+.questionnaire-skill-row { display: grid; grid-template-columns: minmax(10rem, 0.8fr) minmax(12rem, 1.2fr); align-items: center; gap: 0.8rem; padding: 0.35rem 0; border-bottom: 1px solid rgb(42 57 73 / 55%); }
+.questionnaire-skill-row:last-child { border-bottom: 0; }
+.questionnaire-skill-row > .profile-checkbox { display: flex; align-items: center; gap: 0.55rem; font-size: 0.84rem; }
+.questionnaire-skill-rating { display: grid; gap: 0.15rem; color: var(--accent-strong); font-size: 0.73rem; }
+.questionnaire-skill-rating input[type="range"] { min-height: 1.2rem; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
 .questionnaire-actions,.github-suggestion-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 .github-search { display: flex; align-items: end; gap: 0.7rem; max-width: 42rem; margin: 0.8rem 0; }
 .github-search label { flex: 1; display: grid; gap: 0.3rem; }
@@ -415,4 +423,5 @@ main > h1 {
 @media (max-width: 620px) {
   .profile-summary-grid,
   .profile-workspace-grid { grid-template-columns: minmax(0, 1fr); }
+  .questionnaire-skill-row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
 }

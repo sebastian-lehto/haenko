@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ProfileFactInput } from "@/server/profile/profile-fact";
+import { skillStrengthDescription } from "@/server/profile/skill-strength";
 
 const groups = [
   { title: "Frontend", skills: ["JavaScript", "TypeScript", "HTML", "CSS", "React", "Next.js", "Vue", "Angular", "React Native", "Expo"] },
@@ -103,7 +104,10 @@ export function ProfileQuestionnaire({
       {prompt.kind === "skill" ? (
         <>
           <h3>How strong do you feel in {prompt.name}?</h3>
-          <label>Strength: {rating}/10<input type="range" min="1" max="10" value={rating} onChange={(event) => setRating(Number(event.target.value))} /></label>
+          <label>
+            <span className="skill-strength-value">Strength: {rating}/10 · {skillStrengthDescription(rating)}</span>
+            <input type="range" min="1" max="10" value={rating} aria-valuetext={skillStrengthDescription(rating)} onChange={(event) => setRating(Number(event.target.value))} />
+          </label>
           <fieldset className="profile-source-options"><legend>Where does your experience come from?</legend>
             {sources.map(([value, label]) => <label className="profile-checkbox" key={value}><input type="checkbox" checked={selectedSources.includes(value)} onChange={(event) => setSelectedSources(event.target.checked ? [...selectedSources, value] : selectedSources.filter((source) => source !== value))} />{label}</label>)}
           </fieldset>

@@ -11,9 +11,11 @@ import type {
 } from "@/server/profile/profile-fact";
 import {
   EDUCATION_LEVELS,
+  EDUCATION_STATUSES,
   LANGUAGE_LEVELS,
   SKILL_EXPERIENCE_SOURCES,
 } from "@/server/profile/profile-fact";
+import { skillStrengthDescription } from "@/server/profile/skill-strength";
 
 const emptyFact: ProfileFactInput = {
   category: "skills",
@@ -62,7 +64,7 @@ function safeRepositoryUrl(value: string): string | null {
   }
 }
 
-function editorValidationError(draft: ProfileFactInput): string | null {
+function editorValidationError(draft: ProfileFactInput, editing: boolean): string | null {
   const metadata = draft.structuredMetadata;
   if (draft.category === "skills") {
     if (
@@ -86,7 +88,8 @@ function editorValidationError(draft: ProfileFactInput): string | null {
   }
   if (draft.category === "education") {
     if (!metadataString(metadata, "institution").trim()) return "Enter an institution.";
-    if (!metadataString(metadata, "educationLevel")) return "Choose an education level.";
+    if (!metadataString(metadata, "educationLevel")) return "Choose a degree or education type.";
+    if (!editing && !EDUCATION_STATUSES.includes(metadataString(metadata, "educationStatus") as (typeof EDUCATION_STATUSES)[number])) return "Choose whether this education is ongoing or completed.";
   }
   if (draft.category === "languages") {
     if (!metadataString(metadata, "languageName").trim()) return "Enter a language.";
@@ -165,8 +168,8 @@ function FactEditor({
     }));
   }
 
-  function updateEducation(institution: string, level: string) {
-    const text = [level, institution].filter(Boolean).join(" — ");
+  function updateEducation(institution: string, level: string, status: string) {
+    const text = [level, institution, status].filter(Boolean).join(" — ");
     setDraft((current) => ({
       ...current,
       textFi: text,
@@ -175,6 +178,7 @@ function FactEditor({
         ...current.structuredMetadata,
         institution,
         educationLevel: level,
+        educationStatus: status,
       },
     }));
   }
@@ -267,7 +271,7 @@ function FactEditor({
   const projectDescriptionEn = typeof metadata.descriptionEn === "string"
     ? metadata.descriptionEn
     : draft.textEn;
-  const validationError = editorValidationError(draft);
+  const validationError = editorValidationError(draft, editing);
 
   return (
     <div className="profile-form">
@@ -305,16 +309,18 @@ function FactEditor({
             />
           </label>
           <label>
-            Perceived strength: {typeof metadata.skillStrength === "number" ? metadata.skillStrength : "not rated"}/10
-            <select
-              value={typeof metadata.skillStrength === "number" ? String(metadata.skillStrength) : ""}
+            <span className="skill-strength-value">
+              {typeof metadata.skillStrength === "number" ? `${metadata.skillStrength}/10 · ${skillStrengthDescription(metadata.skillStrength)}` : "Choose a strength"}
+            </span>
+            <input
+              type="range"
+              min="1"
+              max="10"
+              step="1"
+              value={typeof metadata.skillStrength === "number" ? metadata.skillStrength : 5}
+              aria-valuetext={typeof metadata.skillStrength === "number" ? skillStrengthDescription(metadata.skillStrength) : "Comfortable with common tasks"}
               onChange={(event) => updateMetadata("skillStrength", Number(event.target.value))}
-            >
-              <option value="" disabled>Choose 1–10</option>
-              {Array.from({ length: 10 }, (_, index) => index + 1).map((level) => (
-                <option key={level} value={level}>{level}</option>
-              ))}
-            </select>
+            />
           </label>
           <fieldset className="profile-source-options">
             <legend>Experience comes from</legend>
@@ -388,17 +394,27 @@ function FactEditor({
             Institution
             <input
               value={metadataString(metadata, "institution") || draft.textFi}
-              onChange={(event) => updateEducation(event.target.value, metadataString(metadata, "educationLevel"))}
+              onChange={(event) => updateEducation(event.target.value, metadataString(metadata, "educationLevel"), metadataString(metadata, "educationStatus"))}
             />
           </label>
           <label>
             Education level
             <select
               value={metadataString(metadata, "educationLevel")}
-              onChange={(event) => updateEducation(metadataString(metadata, "institution") || draft.textFi, event.target.value)}
+              onChange={(event) => updateEducation(metadataString(metadata, "institution") || draft.textFi, event.target.value, metadataString(metadata, "educationStatus"))}
             >
-              <option value="">Choose a level</option>
+              <option value="">Choose a degree or education type</option>
               {EDUCATION_LEVELS.map((level) => <option key={level}>{level}</option>)}
+            </select>
+          </label>
+          <label>
+            Status
+            <select
+              value={metadataString(metadata, "educationStatus")}
+              onChange={(event) => updateEducation(metadataString(metadata, "institution") || draft.textFi, metadataString(metadata, "educationLevel"), event.target.value)}
+            >
+              <option value="">Choose a status</option>
+              {EDUCATION_STATUSES.map((status) => <option key={status} value={status}>{status === "ongoing" ? "Ongoing" : "Graduated"}</option>)}
             </select>
           </label>
         </>
@@ -455,7 +471,7 @@ function FactEditor({
         >
           <option value="draft">Draft</option>
           <option value="approved">Approved</option>
-          <option value="rejected">Rejected</option>
+          <option value="rejected">Excluded</option>
         </select>
       </label>
       <div>
@@ -641,12 +657,12 @@ export default function ProfilePage() {
             {fact.category === "skills" ? (
               <>
                 <strong>{metadataString(fact.structuredMetadata, "skillName") || fact.textFi}</strong>
+                <span className="skill-matrix-rating">
+                  {typeof fact.structuredMetadata.skillStrength === "number"
+                    ? `${fact.structuredMetadata.skillStrength} · ${skillStrengthDescription(fact.structuredMetadata.skillStrength)}`
+                    : "Not rated"}
+                </span>
                 <div className="profile-fact-meta">
-                  <span className="profile-rating">
-                    Strength {typeof fact.structuredMetadata.skillStrength === "number"
-                      ? `${fact.structuredMetadata.skillStrength}/10`
-                      : "not rated"}
-                  </span>
                   {metadataStringArray(fact.structuredMetadata, "experienceSources").map((source) => (
                     <span className="profile-tag" key={source}>
                       {experienceSourceLabels[source as keyof typeof experienceSourceLabels] ?? source}
@@ -685,6 +701,7 @@ export default function ProfilePage() {
                 {metadataString(fact.structuredMetadata, "educationLevel") ? (
                   <p>{metadataString(fact.structuredMetadata, "educationLevel")}</p>
                 ) : null}
+                <p>{metadataString(fact.structuredMetadata, "educationStatus") === "ongoing" ? "Ongoing" : metadataString(fact.structuredMetadata, "educationStatus") === "graduated" ? "Graduated" : "Status not recorded"}</p>
               </>
             ) : null}
             {fact.category === "languages" ? (
@@ -704,8 +721,9 @@ export default function ProfilePage() {
                 <p>{fact.textEn}</p>
               </>
             ) : null}
-            <small>
-              {fact.approval} · {fact.languageReview}
+            <small className="profile-fact-status">
+              {fact.approval === "approved" ? "Approved" : fact.approval === "rejected" ? "Excluded" : "Needs review"}
+              {fact.languageReview === "needs_review" ? " · English text needs review" : ""}
             </small>
             <button type="button" onClick={() => startEdit(fact)}>
               Edit
@@ -721,18 +739,30 @@ export default function ProfilePage() {
 
   function renderCategory(category: ProfileFact["category"], title: string) {
     const categoryFacts = facts.filter((fact) => fact.category === category);
-    const categoryClass =
-      category === "skills" ? "profile-category profile-skill-category" : "profile-category";
+    const categoryClass = category === "skills"
+      ? "profile-category profile-skill-category profile-major-category"
+      : category === "education" || category === "languages"
+        ? "profile-category profile-summary-card"
+        : "profile-category profile-major-category";
+    const sortedFacts = category === "skills"
+      ? [...categoryFacts].sort((a, b) => {
+          const aStrength = typeof a.structuredMetadata.skillStrength === "number" ? a.structuredMetadata.skillStrength : -1;
+          const bStrength = typeof b.structuredMetadata.skillStrength === "number" ? b.structuredMetadata.skillStrength : -1;
+          return bStrength - aStrength || (metadataString(a.structuredMetadata, "skillName") || a.textFi).localeCompare(metadataString(b.structuredMetadata, "skillName") || b.textFi);
+        })
+      : categoryFacts;
     return (
       <section className={categoryClass} key={category}>
         <h2>{title}</h2>
-        <ul className="profile-facts">
-          {categoryFacts.length > 0 ? (
-            categoryFacts.map(renderFact)
+        <div className={category === "skills" ? "profile-skill-scroll" : undefined}>
+          <ul className="profile-facts">
+          {sortedFacts.length > 0 ? (
+            sortedFacts.map(renderFact)
           ) : (
             <li className="profile-empty">No facts added yet.</li>
           )}
-        </ul>
+          </ul>
+        </div>
       </section>
     );
   }
@@ -777,7 +807,7 @@ export default function ProfilePage() {
       ) : null}
 
       <div className="profile-summary-grid">
-        {profileSections.summary.map(({ category, title }) =>
+        {profileSections.summary.filter(({ category }) => category === "education" || category === "languages").map(({ category, title }) =>
           renderCategory(category, title),
         )}
       </div>
@@ -786,6 +816,7 @@ export default function ProfilePage() {
         {renderCategory("skills", "Skills")}
         <div className="profile-detail-column">
           {renderCategory("working_practices", "Working practices")}
+          {renderCategory("work_experience", "Work experience")}
           {renderCategory("projects", "Projects")}
         </div>
       </div>

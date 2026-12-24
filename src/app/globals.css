@@ -286,7 +286,12 @@ main > h1 {
   align-items: start;
   gap: 1rem;
 }
-.profile-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.profile-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.profile-summary-card { margin-top: 1.25rem; padding: 0.9rem 1rem; }
+.profile-summary-card h2 { margin-bottom: 0.55rem; font-size: 0.95rem; }
+.profile-summary-card .profile-facts { gap: 0.45rem; }
+.profile-summary-card .profile-fact { padding: 0.65rem 0.8rem; }
+.profile-major-category { min-height: 12rem; }
 .profile-workspace-grid {
   display: grid;
   grid-template-columns: minmax(17rem, 0.9fr) minmax(0, 1.55fr);
@@ -298,11 +303,15 @@ main > h1 {
 .profile-detail-column > .profile-category:last-child .profile-facts {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
 }
-.profile-skill-category .profile-facts { gap: 0.45rem; }
-.profile-skill-category .profile-fact { padding: 0.65rem 0.8rem; font-size: 0.86rem; }
-.profile-skill-category .profile-fact strong { margin-bottom: 0.25rem; font-size: 0.82rem; }
-.profile-skill-category .profile-fact p + p { margin-top: 0.2rem; }
-.profile-skill-category .profile-fact small { margin: 0.35rem 0; }
+.profile-skill-scroll { max-height: 34rem; overflow: auto; padding: 0.1rem 0.25rem 0.1rem 0; }
+.profile-skill-category .profile-facts { grid-template-columns: repeat(3, minmax(9rem, 1fr)); gap: 0.45rem; min-width: 29rem; }
+.profile-skill-category .profile-fact { padding: 0.65rem 0.7rem; font-size: 0.8rem; }
+.profile-skill-category .profile-fact strong { margin-bottom: 0.2rem; font-size: 0.82rem; }
+.profile-skill-category .profile-fact-meta { margin-top: 0.3rem; }
+.profile-skill-category .profile-fact small { margin: 0.25rem 0 0; }
+.skill-matrix-rating { display: block; color: var(--accent-strong); font-size: 0.72rem; line-height: 1.35; }
+.skill-strength-value { display: block; color: var(--accent-strong); font-size: 0.83rem; font-weight: 650; }
+.profile-form input[type="range"] { min-height: 1.5rem; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
 .profile-empty {
   padding: 0.8rem;
   border: 1px dashed #354657;
@@ -379,6 +388,7 @@ main > h1 {
 .profile-fact strong { display: block; margin-bottom: 0.45rem; color: var(--accent-strong); text-transform: capitalize; }
 .profile-fact p + p { margin-top: 0.35rem; }
 .profile-fact small { display: block; margin: 0.6rem 0; color: var(--muted); }
+.profile-fact-status { font-size: 0.7rem; }
 .profile-fact button + button { margin-left: 0.5rem; }
 .auth-card { max-width: 32rem; margin: 12vh auto 0; }
 .auth-card .eyebrow { margin-bottom: 0.6rem; color: var(--accent-strong); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }

@@ -52,6 +52,8 @@ export const LANGUAGE_LEVELS = [
   "Beginner",
 ] as const;
 
+export const EDUCATION_STATUSES = ["ongoing", "graduated"] as const;
+
 export const profileFactInputSchema = z
   .object({
     category: z.enum(PROFILE_CATEGORIES),
